@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -156,9 +157,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       <aside className="hidden w-60 shrink-0 flex-col border-r bg-[var(--bg-surface)] md:flex">
         <div className="flex h-14 items-center gap-2 border-b px-5">
-          <span className="grid size-7 place-items-center rounded-[var(--radius-md)] bg-[var(--primary-600)] text-sm font-bold text-white">
-            N
-          </span>
+          <Image
+            src="/brand/neatsprint-icon.png"
+            alt=""
+            width={28}
+            height={28}
+            className="size-7 rounded-[var(--radius-md)]"
+          />
           <span className="text-[15px] font-semibold tracking-tight">NeatSprint</span>
         </div>
 

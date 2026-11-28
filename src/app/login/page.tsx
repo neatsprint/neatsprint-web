@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Loader2, LockKeyhole, Mail } from "lucide-react";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -45,11 +46,15 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="hidden flex-col justify-between bg-[var(--bg-inverse)] p-10 text-[var(--text-inverse)] lg:flex">
-        <div className="flex items-center gap-2">
-          <span className="grid size-8 place-items-center rounded-[var(--radius-md)] bg-[var(--primary-600)] font-bold">
-            N
-          </span>
-          <span className="text-lg font-semibold">NeatSprint</span>
+        <div>
+          <Image
+            src="/brand/neatsprint-logo.png"
+            alt="NeatSprint — AI powered enterprise agile"
+            width={1536}
+            height={495}
+            priority
+            className="h-auto w-[380px] max-w-full rounded-[var(--radius-lg)]"
+          />
         </div>
         <div className="max-w-md">
           <p className="text-3xl font-semibold leading-tight">
