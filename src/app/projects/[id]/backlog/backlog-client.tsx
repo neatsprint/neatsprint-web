@@ -406,7 +406,7 @@ export function BacklogClient({
     void patchItem(item, { title });
   }
 
-  function onTitleKey(event: React.KeyboardEvent<HTMLInputElement>, item: BacklogItem) {
+  function onTitleKey(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
       event.currentTarget.blur();
     } else if (event.key === "Escape") {
@@ -790,7 +790,7 @@ export function BacklogClient({
                                 }
                                 saveTitle(item);
                               }}
-                              onKeyDown={(event) => onTitleKey(event, item)}
+                              onKeyDown={(event) => onTitleKey(event)}
                               className="h-8 w-full rounded-[var(--radius-sm)] border bg-[var(--bg-surface)] px-2 text-[13px]"
                               aria-label={`Edit ${item.key} title`}
                             />
@@ -1082,3 +1082,4 @@ export function BacklogClient({
     </div>
   );
 }
+
