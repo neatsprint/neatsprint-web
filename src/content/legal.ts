@@ -1,3 +1,5 @@
+// Canonical source: legal/*.md in the platform repository. Keep these copies in sync
+// when counsel updates the documents, then redeploy the web app.
 export type LegalSlug = "terms" | "privacy" | "dpa";
 
 export type LegalDocument = {
