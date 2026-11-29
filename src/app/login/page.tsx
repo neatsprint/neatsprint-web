@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { GoogleLogin } from "@/components/google-login";
+import { LegalFooter } from "@/components/legal-footer";
 import { googleErrorMessage } from "@/lib/google-error";
 
 export default function LoginPage() {
@@ -68,7 +69,7 @@ export default function LoginPage() {
         <p className="text-xs text-[var(--text-tertiary)]">Local development build</p>
       </div>
 
-      <div className="flex items-center justify-center p-6">
+      <div className="flex flex-col items-center justify-center p-6">
         <form
           onSubmit={onSubmit}
           className="w-full max-w-sm rounded-[var(--radius-xl)] border bg-[var(--bg-surface)] p-8 shadow-[var(--shadow-e2)]"
@@ -144,6 +145,9 @@ export default function LoginPage() {
             </a>
           </p>
         </form>
+        <div className="mt-6 max-w-sm px-2 text-center">
+          <LegalFooter />
+        </div>
       </div>
     </div>
   );

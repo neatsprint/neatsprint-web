@@ -60,4 +60,24 @@ test.describe("critical journeys", () => {
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(page).toHaveURL(/\/login/);
   });
+
+  test("legal pages are reachable from the login footer", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByRole("link", { name: "Privacy", exact: true }).click();
+
+    await expect(page).toHaveURL(/\/legal\/privacy/);
+    await expect(
+      page.getByRole("heading", { name: "NeatSprint Privacy Policy" }),
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "DPA" })).toBeVisible();
+  });
+
+  test("privacy page offers data export and erasure", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/me/privacy");
+
+    await expect(page.getByRole("heading", { name: "Privacy & data" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Download JSON export" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Request erasure" })).toBeDisabled();
+  });
 });

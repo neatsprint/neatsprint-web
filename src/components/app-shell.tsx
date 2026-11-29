@@ -20,6 +20,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { NotificationBell } from "@/components/notification-bell";
+import { LegalFooter } from "@/components/legal-footer";
 import { GlobalSearch } from "@/components/global-search";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
@@ -41,6 +42,7 @@ const nav: Array<{ section: string; items: NavItem[] }> = [
       { label: "Timesheet", href: "/timesheet", icon: Clock3, enabled: true },
       { label: "My screenshots", href: "/me/screenshots", icon: ShieldCheck, enabled: true },
       { label: "Transparency", href: "/me/transparency", icon: Eye, enabled: true },
+      { label: "Privacy & data", href: "/me/privacy", icon: ShieldCheck, enabled: true },
     ],
   },
   {
@@ -267,6 +269,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           {children}
+          <LegalFooter />
         </main>
       </div>
     </div>
