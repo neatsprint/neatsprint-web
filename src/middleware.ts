@@ -25,12 +25,20 @@ function accessTokenExpiring(token: string | undefined): boolean {
   }
 }
 
+/** Preserve the requested path so sign-in can return the user to it. */
+function loginUrl(request: NextRequest): URL {
+  const url = new URL("/login", request.url);
+  const next = request.nextUrl.pathname + request.nextUrl.search;
+  if (next && next !== "/") url.searchParams.set("next", next);
+  return url;
+}
+
 export async function middleware(request: NextRequest) {
   const access = request.cookies.get(ACCESS_COOKIE)?.value;
   const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
 
   if (!refresh) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    return NextResponse.redirect(loginUrl(request));
   }
   if (!accessTokenExpiring(access)) {
     return NextResponse.next();
@@ -69,7 +77,7 @@ export async function middleware(request: NextRequest) {
     });
     return next;
   } catch {
-    const login = NextResponse.redirect(new URL("/login", request.url));
+    const login = NextResponse.redirect(loginUrl(request));
     login.cookies.delete(ACCESS_COOKIE);
     login.cookies.delete(REFRESH_COOKIE);
     return login;
@@ -77,5 +85,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/device"],
 };

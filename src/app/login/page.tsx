@@ -2,22 +2,31 @@
 
 import { ArrowRight, Loader2, LockKeyhole, Mail } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { GoogleLogin } from "@/components/google-login";
 import { LegalFooter } from "@/components/legal-footer";
 import { googleErrorMessage } from "@/lib/google-error";
+import { safeNextPath } from "@/lib/next-path";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("owner@acme-labs.com");
   const [password, setPassword] = useState("NeatSprint!2026");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const nextRef = useRef("/");
 
   useEffect(() => {
-    const reason = new URLSearchParams(window.location.search).get("google_error");
-    const message = googleErrorMessage(reason);
+    const params = new URLSearchParams(window.location.search);
+    const target = safeNextPath(params.get("next"), "/");
+    nextRef.current = target;
+    // Carried across the Google Identity Services POST, which cannot read the query string.
+    document.cookie = params.get("next")
+      ? `ns_next=${encodeURIComponent(target)}; path=/; max-age=600; samesite=lax`
+      : "ns_next=; path=/; max-age=0; samesite=lax";
+
+    const message = googleErrorMessage(params.get("google_error"));
     if (message) setError(message);
   }, []);
 
@@ -36,7 +45,7 @@ export default function LoginPage() {
         setError(body.detail ?? "Sign in failed. Check your email and password.");
         return;
       }
-      window.location.assign("/admin/users");
+      window.location.assign(nextRef.current);
     } catch {
       setError("Cannot reach the server. Try again.");
     } finally {

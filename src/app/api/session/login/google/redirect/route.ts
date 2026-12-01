@@ -3,11 +3,19 @@ import { NextResponse } from "next/server";
 
 import { ACCESS_COOKIE, REFRESH_COOKIE, gatewayFetch } from "@/lib/session";
 import { googleErrorReason } from "@/lib/google-error";
+import { safeNextPath } from "@/lib/next-path";
+
+const NEXT_COOKIE = "ns_next";
 
 function origin(request: Request): string {
   const host = request.headers.get("host") ?? "localhost:3000";
   const proto = request.headers.get("x-forwarded-proto") ?? "http";
   return `${proto}://${host}`;
+}
+
+async function nextTarget(): Promise<string> {
+  const raw = (await cookies()).get(NEXT_COOKIE)?.value;
+  return safeNextPath(raw, "/");
 }
 
 export async function POST(request: Request) {
@@ -42,7 +50,11 @@ export async function POST(request: Request) {
     return NextResponse.redirect(new URL("/login?google_error=failed", origin(request)));
   }
 
-  const response = NextResponse.redirect(new URL("/admin/users", origin(request)), 303);
+  const response = NextResponse.redirect(
+    new URL(await nextTarget(), origin(request)),
+    303,
+  );
+  response.cookies.set(NEXT_COOKIE, "", { path: "/", maxAge: 0 });
   const secure = process.env.NODE_ENV === "production";
   response.cookies.set(ACCESS_COOKIE, payload.data.access_token, {
     httpOnly: true,
