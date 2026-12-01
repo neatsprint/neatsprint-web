@@ -1,3 +1,5 @@
+import crypto from "node:crypto";
+
 import { expect, test } from "@playwright/test";
 
 const OWNER = { email: "owner@acme-labs.com", password: "NeatSprint!2026" };
@@ -7,12 +9,13 @@ async function signIn(page: import("@playwright/test").Page) {
   await page.getByLabel("Email").fill(OWNER.email);
   await page.getByLabel("Password").fill(OWNER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/admin\/users/);
+  await expect(page).toHaveURL(/\/$/);
 }
 
 test.describe("critical journeys", () => {
   test("owner signs in, opens the AUTH backlog and creates an item", async ({ page }) => {
     await signIn(page);
+    await page.goto("/admin/users");
     await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
 
     await page.goto("/projects");
@@ -79,5 +82,38 @@ test.describe("critical journeys", () => {
     await expect(page.getByRole("heading", { name: "Privacy & data" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Download JSON export" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Request erasure" })).toBeDisabled();
+  });
+
+  test("desktop device link is approved from the browser", async ({ page, request }) => {
+    const { publicKey } = crypto.generateKeyPairSync("ed25519");
+    const der = publicKey.export({ type: "spki", format: "der" }) as Buffer;
+    const verifier = crypto.randomBytes(48).toString("base64url");
+    const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
+
+    const started = await request.post(
+      "http://localhost:8000/api/v1/auth/device-link/start",
+      {
+        data: {
+          device_name: "E2E-WORKSTATION",
+          platform: "WINDOWS",
+          public_key: der.subarray(-32).toString("base64"),
+          code_challenge: challenge,
+          agent_version: "0.1.0",
+        },
+      },
+    );
+    expect(started.ok()).toBeTruthy();
+    const { user_code: userCode } = (await started.json()).data;
+
+    await signIn(page);
+    await page.goto(`/device?code=${userCode}`);
+    await expect(
+      page.getByRole("heading", { name: "Sign in your desktop agent" }),
+    ).toBeVisible();
+    await expect(page.getByText("E2E-WORKSTATION")).toBeVisible();
+
+    await page.getByLabel("I started this from my NeatSprint desktop app.").check();
+    await page.getByRole("button", { name: "Approve and sign in device" }).click();
+    await expect(page.getByRole("heading", { name: "Device approved" })).toBeVisible();
   });
 });
