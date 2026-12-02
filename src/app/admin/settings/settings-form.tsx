@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 
 export type SettingsValues = {
   timezone: string;
+  date_format: string;
   week_start: string;
   privacy_window_hours: number;
   screenshot_interval_min: number;
@@ -67,6 +68,26 @@ export function SettingsForm({
             disabled={!canEdit}
             onChange={(event) => update("timezone", event.target.value)}
           />
+        </label>
+        <label className="text-[13px] font-medium">
+          Date and time format
+          <input
+            list="date-format-presets"
+            className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 font-normal"
+            value={values.date_format}
+            disabled={!canEdit}
+            onChange={(event) => update("date_format", event.target.value)}
+          />
+          <datalist id="date-format-presets">
+            <option value="yyyy-MM-dd HH:mm" />
+            <option value="dd/MM/yyyy HH:mm" />
+            <option value="MM/dd/yyyy HH:mm" />
+            <option value="dd MMM yyyy HH:mm" />
+            <option value="yyyy-MM-dd" />
+          </datalist>
+          <span className="mt-1 block text-xs font-normal text-[var(--text-tertiary)]">
+            Tokens: yyyy, MM, dd, HH, mm. Used in reports and exports.
+          </span>
         </label>
         <label className="text-[13px] font-medium">
           Week starts on
