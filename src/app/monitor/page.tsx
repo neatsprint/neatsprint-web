@@ -6,8 +6,11 @@ import { AppShell } from "@/components/app-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
+import { formatDuration } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 24;
 
 type Screenshot = {
   id: string;
@@ -40,7 +43,7 @@ function isoDay(date: Date): string {
 export default async function MonitoringPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string; user?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; user?: string; page?: string }>;
 }) {
   const profile = await getProfile();
   if (!profile) redirect("/login");
@@ -89,6 +92,23 @@ export default async function MonitoringPage({
     ? ((await usersResponse.json()) as { data: User[] }).data
     : [];
   const userMap = new Map(users.map((user) => [user.id, user.full_name]));
+
+  const deletions = screenshots.filter(
+    (screenshot) => screenshot.state === "DELETED" || screenshot.state === "EXPIRED",
+  ).length;
+  const sessionSeconds = sessions.reduce((sum, session) => {
+    const end = session.ended_at ? new Date(session.ended_at).getTime() : Date.now();
+    return sum + Math.max(0, (end - new Date(session.started_at).getTime()) / 1000);
+  }, 0);
+  const pageCount = Math.max(1, Math.ceil(screenshots.length / PAGE_SIZE));
+  const page = Math.min(Math.max(1, Number(params.page ?? "1") || 1), pageCount);
+  const paged = screenshots.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageHref = (target: number) => {
+    const link = new URLSearchParams({ from, to });
+    if (userFilter) link.set("user", userFilter);
+    if (target > 1) link.set("page", String(target));
+    return `/monitor?${link.toString()}`;
+  };
 
   return (
     <AppShell>
@@ -151,6 +171,25 @@ export default async function MonitoringPage({
         </span>
       </form>
 
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          ["Sessions", String(sessions.length)],
+          ["Session time", formatDuration(sessionSeconds)],
+          ["Captures", String(screenshots.length - deletions)],
+          ["Deletions", String(deletions)],
+        ].map(([label, value]) => (
+          <div
+            key={label}
+            className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-e1)]"
+          >
+            <p className="text-[11px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
+              {label}
+            </p>
+            <p className="mt-1 text-xl font-semibold tabular">{value}</p>
+          </div>
+        ))}
+      </div>
+
       {!galleryResponse.ok ? (
         <InlineAlert>Monitoring captures could not be loaded.</InlineAlert>
       ) : null}
@@ -194,7 +233,7 @@ export default async function MonitoringPage({
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {screenshots.map((screenshot) => {
+          {paged.map((screenshot) => {
             const tombstone = screenshot.state === "DELETED" || screenshot.state === "EXPIRED";
             return (
               <article
@@ -250,6 +289,33 @@ export default async function MonitoringPage({
           })}
         </div>
       )}
+
+      {screenshots.length > PAGE_SIZE ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--text-secondary)]">
+          <span>
+            Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, screenshots.length)} of{" "}
+            {screenshots.length} captures
+          </span>
+          <div className="flex gap-2">
+            {page > 1 ? (
+              <Link
+                href={pageHref(page - 1)}
+                className="rounded-[var(--radius-md)] border px-3 py-1.5 hover:bg-[var(--bg-subtle)]"
+              >
+                ← Previous
+              </Link>
+            ) : null}
+            {page * PAGE_SIZE < screenshots.length ? (
+              <Link
+                href={pageHref(page + 1)}
+                className="rounded-[var(--radius-md)] border px-3 py-1.5 hover:bg-[var(--bg-subtle)]"
+              >
+                Next →
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </AppShell>
   );
 }

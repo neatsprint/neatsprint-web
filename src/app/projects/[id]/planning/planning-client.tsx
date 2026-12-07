@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { PriorityBadge } from "@/components/ui/task-badges";
@@ -37,6 +38,7 @@ export function PlanningClient({
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [confirmComplete, setConfirmComplete] = useState(false);
 
   async function call(key: string, url: string, init: RequestInit) {
     setPending(key);
@@ -120,15 +122,7 @@ export function PlanningClient({
         {sprint.state === "ACTIVE" && canManage ? (
           <Button
             variant="secondary"
-            onClick={() => {
-              if (!window.confirm(`Complete “${sprint.name}”? Unfinished items return to the backlog.`)) {
-                return;
-              }
-              void call("complete", `/api/session/sprints/${sprint.id}/complete`, {
-                method: "POST",
-                body: "{}",
-              });
-            }}
+            onClick={() => setConfirmComplete(true)}
             disabled={pending === "complete"}
           >
             {pending === "complete" ? (
@@ -230,6 +224,23 @@ export function PlanningClient({
           </ul>
         </section>
       </div>
+
+      {confirmComplete ? (
+        <ConfirmDialog
+          title={`Complete “${sprint.name}”?`}
+          body="Unfinished items return to the backlog. The sprint and its history are kept for velocity and burndown."
+          confirmLabel="Complete sprint"
+          pending={pending === "complete"}
+          onCancel={() => setConfirmComplete(false)}
+          onConfirm={() => {
+            setConfirmComplete(false);
+            void call("complete", `/api/session/sprints/${sprint.id}/complete`, {
+              method: "POST",
+              body: "{}",
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 type Project = {
   id: string;
@@ -25,6 +26,7 @@ export function ProjectSettingsForm({ project }: { project: Project }) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmArchive, setConfirmArchive] = useState(false);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -52,7 +54,6 @@ export function ProjectSettingsForm({ project }: { project: Project }) {
   }
 
   async function archive() {
-    if (!window.confirm(`Archive “${project.name}”? It becomes read-only.`)) return;
     setPending(true);
     const response = await fetch(`/api/session/projects/${project.id}`, {
       method: "POST",
@@ -69,7 +70,8 @@ export function ProjectSettingsForm({ project }: { project: Project }) {
   }
 
   return (
-    <form onSubmit={save} className="space-y-4">
+    <>
+      <form onSubmit={save} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-[13px] font-medium">
           Name
@@ -125,12 +127,24 @@ export function ProjectSettingsForm({ project }: { project: Project }) {
           Save
         </Button>
         {project.status === "ACTIVE" ? (
-          <Button type="button" variant="danger" onClick={archive} disabled={pending}>
+          <Button type="button" variant="danger" onClick={() => setConfirmArchive(true)} disabled={pending}>
             <Archive size={16} />
             Archive project
           </Button>
         ) : null}
       </div>
     </form>
+
+      {confirmArchive ? (
+        <ConfirmDialog
+          title={`Archive “${project.name}”?`}
+          body="It becomes read-only and disappears from active views. Its history stays available in reports."
+          confirmLabel="Archive project"
+          pending={pending}
+          onCancel={() => setConfirmArchive(false)}
+          onConfirm={() => void archive()}
+        />
+      ) : null}
+    </>
   );
 }

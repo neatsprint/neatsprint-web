@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -144,6 +145,8 @@ export function BacklogClient({
   const [error, setError] = useState<string | null>(null);
   const [pendingBulk, setPendingBulk] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [viewName, setViewName] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
@@ -212,9 +215,9 @@ export function BacklogClient({
     setGroupBy(view.filters.groupBy ?? "status");
   }
 
-  async function saveView() {
-    const name = window.prompt("Name this view");
-    if (!name?.trim()) return;
+  async function saveView(name: string) {
+    if (!name.trim()) return;
+    setError(null);
     const response = await fetch(`/api/session/projects/${projectId}/views`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -238,6 +241,7 @@ export function BacklogClient({
     const payload = (await response.json()) as { data: SavedView };
     setViews((current) => [...current, payload.data]);
     setSelectedView(payload.data.id);
+    setViewName(null);
   }
 
   async function deleteView() {
@@ -480,13 +484,6 @@ export function BacklogClient({
   async function bulkDelete() {
     const ids = [...selected];
     if (!ids.length || pendingBulk) return;
-    if (
-      !window.confirm(
-        `Delete ${ids.length} selected item${ids.length === 1 ? "" : "s"}? They will be removed from the backlog.`,
-      )
-    ) {
-      return;
-    }
     setPendingBulk(true);
     setError(null);
     const responses = await Promise.all(
@@ -498,10 +495,12 @@ export function BacklogClient({
     if (responses.some((response) => !response || !response.ok)) {
       await reload();
       setError("Some items could not be deleted. The list has been refreshed.");
+      setConfirmDelete(false);
       return;
     }
     setItems((current) => current.filter((item) => !selected.has(item.id)));
     setSelected(new Set());
+    setConfirmDelete(false);
   }
 
   return (
@@ -578,9 +577,40 @@ export function BacklogClient({
             </option>
           ))}
         </select>
-        <Button variant="ghost" size="sm" onClick={() => void saveView()}>
-          Save view
-        </Button>
+        {viewName === null ? (
+          <Button variant="ghost" size="sm" onClick={() => setViewName("")}>
+            Save view
+          </Button>
+        ) : (
+          <span className="flex items-center gap-1">
+            <input
+              autoFocus
+              value={viewName}
+              onChange={(event) => setViewName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void saveView(viewName);
+                } else if (event.key === "Escape") {
+                  setViewName(null);
+                }
+              }}
+              placeholder="View name"
+              aria-label="View name"
+              className={cn(CONTROL, "w-36")}
+            />
+            <Button
+              size="sm"
+              onClick={() => void saveView(viewName)}
+              disabled={!viewName.trim()}
+            >
+              Save
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setViewName(null)}>
+              Cancel
+            </Button>
+          </span>
+        )}
         {selectedView ? (
           <Button variant="ghost" size="sm" onClick={() => void deleteView()}>
             Delete view
@@ -670,7 +700,12 @@ export function BacklogClient({
             </select>
           ) : null}
           {canDelete ? (
-            <Button variant="danger" size="sm" disabled={pendingBulk} onClick={bulkDelete}>
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={pendingBulk}
+              onClick={() => setConfirmDelete(true)}
+            >
               Delete
             </Button>
           ) : null}
@@ -1078,6 +1113,17 @@ export function BacklogClient({
             ) : null}
           </form>
         </Drawer>
+      ) : null}
+
+      {confirmDelete ? (
+        <ConfirmDialog
+          title={`Delete ${selected.size} selected item${selected.size === 1 ? "" : "s"}?`}
+          body="They will be removed from the backlog. This cannot be undone."
+          confirmLabel="Delete items"
+          pending={pendingBulk}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => void bulkDelete()}
+        />
       ) : null}
     </div>
   );
