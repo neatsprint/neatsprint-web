@@ -24,6 +24,8 @@ export type TimesheetEntry = {
   started_at: string;
   ended_at: string;
   duration_seconds: number;
+  idle_seconds: number;
+  idle_note: string | null;
   source: string;
   comment: string | null;
   client_id: string;
@@ -335,6 +337,15 @@ export function TimesheetClient({
                           {localTime(entry.started_at)}–{localTime(entry.ended_at)} ·{" "}
                           {formatDuration(entry.duration_seconds)}
                         </p>
+                        {entry.idle_seconds > 0 ? (
+                          <p
+                            className="mt-1 text-[11px] text-[var(--warning-500)]"
+                            title={entry.idle_note ?? undefined}
+                          >
+                            {formatDuration(entry.idle_seconds)} idle
+                            {entry.idle_note ? ` · ${entry.idle_note}` : ""}
+                          </p>
+                        ) : null}
                         {entry.comment ? (
                           <p className="mt-1 line-clamp-2 text-[11px] text-[var(--text-tertiary)]">
                             {entry.comment}
