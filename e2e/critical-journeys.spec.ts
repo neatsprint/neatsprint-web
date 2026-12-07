@@ -3,6 +3,22 @@ import crypto from "node:crypto";
 import { expect, test } from "@playwright/test";
 
 const OWNER = { email: "owner@acme-labs.com", password: "NeatSprint!2026" };
+const MEMBER = { email: "member@acme-labs.com", password: "NeatSprint!2026" };
+const API = "http://localhost:8000/api/v1";
+
+async function apiLogin(
+  request: import("@playwright/test").APIRequestContext,
+  email: string,
+) {
+  const response = await request.post(`${API}/auth/login`, {
+    data: { email, password: OWNER.password },
+  });
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()).data as {
+    access_token: string;
+    user: { id: string };
+  };
+}
 
 async function signIn(page: import("@playwright/test").Page) {
   await page.goto("/login");
@@ -198,5 +214,74 @@ test.describe("critical journeys", () => {
     await expect(dialog.getByText("Roles", { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
+  });
+
+  test("a supervisor approves a per-segment idle period", async ({ page, request }) => {
+    const member = await apiLogin(request, MEMBER.email);
+    const auth = { Authorization: `Bearer ${member.access_token}` };
+    const clientId = crypto.randomUUID();
+    const marker = `E2E idle ${Date.now()}`;
+    const day = new Date();
+    day.setHours(12, 0, 0, 0);
+    const at = (hours: number, minutes: number) => {
+      const value = new Date(day);
+      value.setHours(hours, minutes, 0, 0);
+      return value.toISOString();
+    };
+    const date = day.toLocaleDateString("en-CA");
+
+    const created = await request.post(`${API}/work/sync`, {
+      headers: auth,
+      data: {
+        entries: [
+          {
+            client_id: clientId,
+            started_at: at(12, 0),
+            ended_at: at(17, 0),
+            duration_seconds: 18000,
+            idle_seconds: 1380,
+            idle_note: "IDLE at 13:10; IDLE at 14:11",
+            idle_segments: [
+              { started_at: at(13, 10), ended_at: at(13, 22), idle_seconds: 720 },
+              { started_at: at(14, 11), ended_at: at(14, 22), idle_seconds: 660 },
+            ],
+            comment: marker,
+            source: "TIMER",
+          },
+        ],
+      },
+    });
+    expect(created.ok()).toBeTruthy();
+
+    let entryId = "";
+    try {
+      const entries = await request.get(
+        `${API}/work/entries?from=${date}&to=${date}`,
+        { headers: auth },
+      );
+      const entry = (await entries.json()).data.find(
+        (item: { client_id: string }) => item.client_id === clientId,
+      );
+      entryId = entry.id;
+      expect(entry.idle_segments).toHaveLength(2);
+      const note = `${marker} note`;
+      const patched = await request.patch(`${API}/work/idle/${entry.idle_segments[0].id}`, {
+        headers: auth,
+        data: { note },
+      });
+      expect(patched.ok()).toBeTruthy();
+
+      await signIn(page);
+      await page.goto(`/timesheet?user=${member.user.id}`);
+      const segment = page.getByText(note, { exact: true }).locator("..");
+      await expect(segment.getByText(/idle · IDLE at/)).toBeVisible();
+      await expect(segment.getByText("Pending")).toBeVisible();
+      await segment.getByRole("button", { name: "Approve" }).click();
+      await expect(segment.getByText("Approved")).toBeVisible({ timeout: 15_000 });
+    } finally {
+      if (entryId) {
+        await request.delete(`${API}/work/entries/${entryId}`, { headers: auth });
+      }
+    }
   });
 });
