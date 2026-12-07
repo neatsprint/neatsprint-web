@@ -9,6 +9,10 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
 ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+# The seeded demo credentials on the sign-in page are a local convenience only. Docker
+# Compose passes 1 for local stacks; any other build keeps the default 0.
+ARG NEXT_PUBLIC_DEMO_CREDENTIALS=0
+ENV NEXT_PUBLIC_DEMO_CREDENTIALS=$NEXT_PUBLIC_DEMO_CREDENTIALS
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

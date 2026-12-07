@@ -12,6 +12,7 @@ const rows = (count: number) =>
     key: `AUTH-${index + 1}`,
     title: `Task number ${index + 1}`,
     status: index === 0 ? "DONE" : "IN_PROGRESS",
+    project_id: "project-1",
   }));
 
 describe("AssignedItems", () => {
@@ -26,6 +27,12 @@ describe("AssignedItems", () => {
     expect(screen.getByText("Task number 1")).toBeTruthy();
     expect(screen.getByText("Task number 2")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("links each item to its project board", () => {
+    render(<AssignedItems items={rows(1)} />);
+    const link = screen.getByRole("link", { name: /Task number 1/ });
+    expect(link.getAttribute("href")).toBe("/projects/project-1/board");
   });
 
   it("shows the status of each item", () => {

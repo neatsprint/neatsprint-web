@@ -108,6 +108,13 @@ type ShellProfile = {
   roles: string[];
 };
 
+type ShellTimer = {
+  elapsed: number;
+  key: string | null;
+  paused: boolean;
+  fetchedAt: number;
+};
+
 function formatElapsed(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
   const h = String(Math.floor(total / 3600)).padStart(2, "0");
@@ -119,7 +126,8 @@ function formatElapsed(seconds: number): string {
 export function AppShell({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ShellProfile | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [timer, setTimer] = useState<{ elapsed_seconds: number } | null>(null);
+  const [timer, setTimer] = useState<ShellTimer | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     fetch("/api/session/me")
@@ -133,9 +141,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     const load = () =>
       fetch("/api/session/work/current")
         .then((response) => (response.ok ? response.json() : null))
-        .then((payload: { data: { elapsed_seconds?: number } | null } | null) =>
+        .then(
+          (payload: {
+            data: {
+              elapsed_seconds?: number;
+              item_key?: string | null;
+              state?: string;
+            } | null;
+          } | null,
+        ) =>
           setTimer(
-            payload?.data ? { elapsed_seconds: payload.data.elapsed_seconds ?? 0 } : null,
+            payload?.data
+              ? {
+                  elapsed: payload.data.elapsed_seconds ?? 0,
+                  key: payload.data.item_key ?? null,
+                  paused: payload.data.state === "PAUSED",
+                  fetchedAt: Date.now(),
+                }
+              : null,
           ),
         )
         .catch(() => setTimer(null));
@@ -144,10 +167,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => clearInterval(interval);
   }, []);
 
+  // Tick between the 30 s server snapshots so the pill reads like a clock.
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(tick);
+  }, []);
+
   async function signOut() {
     await fetch("/api/session/logout", { method: "POST" }).catch(() => null);
     window.location.assign("/login");
   }
+
+  const elapsed = timer ? timer.elapsed + (now - timer.fetchedAt) / 1000 : 0;
 
   return (
     <div className="flex min-h-screen">
@@ -203,10 +234,22 @@ export function AppShell({ children }: { children: ReactNode }) {
           {timer ? (
             <Link
               href="/timesheet"
+              aria-label={`${timer.paused ? "Timer paused" : "Timer running"}${
+                timer.key ? `, task ${timer.key}` : ""
+              }, ${formatElapsed(elapsed)}`}
+              title={timer.paused ? "Timer paused — open the timesheet" : "Open the timesheet"}
               className="hidden items-center gap-2 rounded-full border px-3 py-1 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] sm:flex"
             >
-              <Timer size={14} className="text-[var(--warning-500)]" />
-              {formatElapsed(timer.elapsed_seconds ?? 0)}
+              <span
+                aria-hidden="true"
+                className={
+                  timer.paused
+                    ? "size-2 rounded-full bg-[var(--text-tertiary)]"
+                    : "size-2 rounded-full bg-[var(--warning-500)]"
+                }
+              />
+              <span className="tabular">{formatElapsed(elapsed)}</span>
+              {timer.key ? <span className="mono">{timer.key}</span> : null}
             </Link>
           ) : (
             <span className="hidden items-center gap-2 rounded-full border px-3 py-1 text-[12px] text-[var(--text-secondary)] sm:flex">

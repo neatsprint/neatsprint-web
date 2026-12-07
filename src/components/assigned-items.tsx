@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { StatusBadge } from "@/components/ui/task-badges";
@@ -9,6 +10,7 @@ export type AssignedItem = {
   key: string;
   title: string;
   status: string;
+  project_id: string;
 };
 
 const DEFAULT_VISIBLE = 5;
@@ -29,10 +31,15 @@ export function AssignedItems({ items }: { items: AssignedItem[] }) {
     <div className="mt-3">
       <ul className="space-y-1 text-[12px]">
         {visible.map((item) => (
-          <li key={item.id} className="flex items-center gap-2">
-            <span className="mono shrink-0 text-[var(--text-tertiary)]">{item.key}</span>
-            <span className="min-w-0 flex-1 truncate">{item.title}</span>
-            <StatusBadge status={item.status} />
+          <li key={item.id}>
+            <Link
+              href={`/projects/${item.project_id}/board`}
+              className="flex items-center gap-2 rounded-[var(--radius-sm)] px-1 py-0.5 hover:bg-[var(--bg-subtle)]"
+            >
+              <span className="mono shrink-0 text-[var(--text-tertiary)]">{item.key}</span>
+              <span className="min-w-0 flex-1 truncate">{item.title}</span>
+              <StatusBadge status={item.status} />
+            </Link>
           </li>
         ))}
       </ul>

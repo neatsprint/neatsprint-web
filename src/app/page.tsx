@@ -82,7 +82,7 @@ export default async function DashboardPage() {
         {},
         token,
       );
-      if (!response.ok) return [] as Item[];
+      if (!response.ok) return [] as Array<Item & { project_id: string }>;
       const payload = (await response.json()) as { data: Item[] };
       return payload.data.map((item) => ({ ...item, project_id: project.id }) as Item & { project_id: string });
     }),
@@ -186,6 +186,15 @@ export default async function DashboardPage() {
               </li>
             ))}
           </ul>
+          <p className="mt-2 text-[12px] text-[var(--text-tertiary)]">
+            <Link
+              href="/device"
+              className="font-medium text-[var(--primary-600)] hover:underline"
+            >
+              Install the desktop agent
+            </Link>{" "}
+            — then approve its sign-in here.
+          </p>
         </section>
       ) : null}
 

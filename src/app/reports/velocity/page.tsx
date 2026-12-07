@@ -47,6 +47,15 @@ export default async function VelocityReportPage({
       </AppShell>
     );
   }
+  const sprintsResponse = await gatewayFetch(
+    `/tasks/sprints?project_id=${projectId}`,
+    {},
+    token,
+  );
+  const sprints: Array<{ id: string; name: string }> = sprintsResponse.ok
+    ? ((await sprintsResponse.json()) as { data: Array<{ id: string; name: string }> }).data
+    : [];
+  const sprintNames = new Map(sprints.map((sprint) => [sprint.id, sprint.name]));
   const velocityResponse = await gatewayFetch(
     `/reports/velocity?project_id=${projectId}`,
     {},
@@ -64,11 +73,14 @@ export default async function VelocityReportPage({
       ? ((await burndownResponse.json()) as { data: Burndown }).data
       : null;
 
-  const chartData = series.map((sprint, index) => ({
-    sprint: `S${index + 1}`,
-    committed: sprint.committed,
-    completed: sprint.completed,
-  }));
+  const chartData = series.map((sprint, index) => {
+    const name = sprintNames.get(sprint.sprint_id) ?? `S${index + 1}`;
+    return {
+      sprint: name.length > 16 ? `${name.slice(0, 15)}…` : name,
+      committed: sprint.committed,
+      completed: sprint.completed,
+    };
+  });
 
   return (
     <AppShell>
@@ -131,7 +143,7 @@ export default async function VelocityReportPage({
                 {series.map((sprint) => (
                   <tr key={sprint.sprint_id}>
                     <td className="py-1.5 text-[var(--text-secondary)]">
-                      {sprint.sprint_id.slice(0, 8)}
+                      {sprintNames.get(sprint.sprint_id) ?? sprint.sprint_id.slice(0, 8)}
                     </td>
                     <td className="py-1.5">{sprint.state}</td>
                     <td className="py-1.5 text-right tabular">{sprint.committed}</td>
@@ -144,7 +156,15 @@ export default async function VelocityReportPage({
 
           {burndown ? (
             <section className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4 shadow-[var(--shadow-e1)]">
-              <h2 className="text-base font-semibold">Burndown</h2>
+              <h2 className="text-base font-semibold">
+                Burndown
+                {sprintNames.get(selectedSprint ?? "") ? (
+                  <span className="text-[13px] font-normal text-[var(--text-secondary)]">
+                    {" "}
+                    · {sprintNames.get(selectedSprint ?? "")}
+                  </span>
+                ) : null}
+              </h2>
               <p className="mb-2 text-[12px] text-[var(--text-secondary)]">
                 {burndown.total_points} points in scope for the selected sprint.
               </p>

@@ -99,11 +99,11 @@ export default function DesignPage() {
           <h2 className="mt-6 text-base font-semibold">Status</h2>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
             {[
-              ["To do", "--text-secondary"],
-              ["In progress", "--info-500"],
-              ["In review", "--primary-600"],
-              ["Blocked", "--danger-600"],
-              ["Done", "--success-600"],
+              ["To do", "--status-todo"],
+              ["In progress", "--status-in-progress"],
+              ["In review", "--status-in-review"],
+              ["Blocked", "--status-blocked"],
+              ["Done", "--status-done"],
             ].map(([label, token]) => (
               <span
                 key={label}

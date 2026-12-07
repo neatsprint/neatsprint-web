@@ -11,8 +11,12 @@ import { googleErrorMessage } from "@/lib/google-error";
 import { safeNextPath } from "@/lib/next-path";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("owner@acme-labs.com");
-  const [password, setPassword] = useState("NeatSprint!2026");
+  // Demo credentials are a local-development convenience only; never ship them to a tenant.
+  const showDemo =
+    process.env.NODE_ENV === "development" ||
+    process.env.NEXT_PUBLIC_DEMO_CREDENTIALS === "1";
+  const [email, setEmail] = useState(showDemo ? "owner@acme-labs.com" : "");
+  const [password, setPassword] = useState(showDemo ? "NeatSprint!2026" : "");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const nextRef = useRef("/");
@@ -75,7 +79,9 @@ export default function LoginPage() {
             ever sees them.
           </p>
         </div>
-        <p className="text-xs text-[var(--text-tertiary)]">Local development build</p>
+          <p className="text-xs text-[var(--text-tertiary)]">
+            {showDemo ? "Local development build" : null}
+          </p>
       </div>
 
       <div className="flex flex-col items-center justify-center p-6">
@@ -143,7 +149,7 @@ export default function LoginPage() {
           </Button>
 
           <p className="mt-4 text-center text-xs text-[var(--text-tertiary)]">
-            Demo: owner@acme-labs.com · NeatSprint!2026
+            {showDemo ? "Demo: owner@acme-labs.com · NeatSprint!2026" : null}
           </p>
           <p className="mt-2 text-center text-xs">
             <a

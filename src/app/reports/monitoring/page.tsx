@@ -5,6 +5,7 @@ import { AppShell } from "@/components/app-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
+import { formatDuration } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -184,7 +185,7 @@ export default async function MonitoringReportPage({
                       <td className="py-1.5 text-right tabular">{row.captures}</td>
                       <td className="py-1.5 text-right tabular">{row.deletions}</td>
                       <td className="py-1.5 text-right tabular">
-                        {Math.round(row.active_seconds / 60)}m
+                        {formatDuration(row.active_seconds)}
                       </td>
                     </tr>
                   ))}

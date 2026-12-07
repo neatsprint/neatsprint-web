@@ -128,12 +128,31 @@ export function BoardClient({
             {column.items.map((item) => (
               <article
                 key={item.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`${item.key} · ${item.title}`}
+                aria-keyshortcuts="Enter Space Control+ArrowLeft Control+ArrowRight"
                 draggable={canTransition}
                 onDragStart={(event) => {
                   event.dataTransfer.setData("text/plain", item.id);
                   setDragging(item.id);
                 }}
                 onClick={() => setSelected(item)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    setSelected(item);
+                    return;
+                  }
+                  if (!canTransition) return;
+                  if (!(event.ctrlKey || event.metaKey)) return;
+                  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                  const index = columns.findIndex((column) => column.status === item.status);
+                  const target = columns[index + (event.key === "ArrowRight" ? 1 : -1)];
+                  if (!target) return;
+                  event.preventDefault();
+                  void move(item.id, target.status);
+                }}
                 className={cn(
                   "cursor-pointer rounded-[var(--radius-md)] border bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-e1)]",
                   dragging === item.id && "opacity-50",
@@ -193,6 +212,7 @@ function ItemDrawer({
   const [body, setBody] = useState("");
   const [pending, setPending] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const response = await fetch(`/api/session/items/${item.id}/comments`).catch(() => null);
@@ -216,6 +236,7 @@ function ItemDrawer({
     event.preventDefault();
     if (!body.trim()) return;
     setPending(true);
+    setError(null);
     const response = await fetch(`/api/session/items/${item.id}/comments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -224,12 +245,18 @@ function ItemDrawer({
     if (response?.ok) {
       setBody("");
       await load();
+    } else {
+      const payload = response
+        ? ((await response.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      setError(payload.detail ?? "The comment could not be posted.");
     }
     setPending(false);
   }
 
   async function uploadAttachment(file: File) {
     setUploading(true);
+    setError(null);
     const presign = await fetch(`/api/session/items/${item.id}/attachments/presign`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -240,6 +267,10 @@ function ItemDrawer({
       }),
     }).catch(() => null);
     if (!presign || !presign.ok) {
+      const payload = presign
+        ? ((await presign.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      setError(payload.detail ?? "That attachment could not be uploaded.");
       setUploading(false);
       return;
     }
@@ -252,6 +283,7 @@ function ItemDrawer({
       body: file,
     }).catch(() => null);
     if (!put || !put.ok) {
+      setError("The file could not be uploaded. Check your connection and try again.");
       setUploading(false);
       return;
     }
@@ -269,6 +301,8 @@ function ItemDrawer({
       const response = await fetch(`/api/session/items/${item.id}/attachments`);
       const payload = (await response.json()) as { data: Attachment[] };
       setAttachments(payload.data);
+    } else {
+      setError("The attachment could not be saved. Try again.");
     }
     setUploading(false);
   }
@@ -283,6 +317,7 @@ function ItemDrawer({
   return (
     <Drawer title={item.title} subtitle={item.key} onClose={onClose}>
       <div className="space-y-6">
+        {error ? <InlineAlert>{error}</InlineAlert> : null}
         <section>
           <h3 className="text-[11px] uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
             Details

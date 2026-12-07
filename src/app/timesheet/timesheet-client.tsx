@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { formatDate, formatWeekday, formatWeekRange, isToday } from "@/lib/dates";
 import { addDays, isoDate } from "@/lib/week";
 import { formatDuration } from "@/lib/utils";
 
@@ -241,7 +242,7 @@ export function TimesheetClient({
             Next →
           </Link>
           <span className="ml-2 text-[var(--text-secondary)]">
-            {weekStart} – {end}
+            {formatWeekRange(weekStart, end)}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -297,7 +298,14 @@ export function TimesheetClient({
                 className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-e1)]"
               >
                 <header className="mb-2 flex items-center justify-between">
-                  <h2 className="text-[12px] font-semibold">{day.slice(5)}</h2>
+                  <h2 className="flex items-center gap-1.5 text-[12px] font-semibold">
+                    {formatWeekday(day)}
+                    {isToday(day) ? (
+                      <span className="rounded-full bg-[var(--primary-100)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--primary-700)]">
+                        Today
+                      </span>
+                    ) : null}
+                  </h2>
                   <span className="text-[11px] text-[var(--text-tertiary)]">
                     {mounted ? formatDuration(dayTotal) : null}
                   </span>
@@ -365,7 +373,7 @@ export function TimesheetClient({
       {open ? (
         <Drawer
           title={editing ? "Edit time entry" : "Log time"}
-          subtitle={weekStart}
+          subtitle={formatDate(weekStart)}
           onClose={() => setOpen(false)}
         >
           <div className="space-y-4">

@@ -20,6 +20,25 @@
   --warning-500: #f59e0b;
   --danger-600: #dc2626;
   --info-500: #0ea5e9;
+  /* Status and priority coding — one source of truth (UI_UX_DESIGN.md §2.2). */
+  --status-todo: #64748b;
+  --status-todo-fg: #ffffff;
+  --status-in-progress: #2563eb;
+  --status-in-progress-fg: #ffffff;
+  --status-in-review: #7c3aed;
+  --status-in-review-fg: #ffffff;
+  --status-blocked: #dc2626;
+  --status-blocked-fg: #ffffff;
+  --status-done: #059669;
+  --status-done-fg: #ffffff;
+  --priority-low: #64748b;
+  --priority-low-fg: #ffffff;
+  --priority-medium: #0ea5e9;
+  --priority-medium-fg: #0f172a;
+  --priority-high: #f59e0b;
+  --priority-high-fg: #0f172a;
+  --priority-urgent: #dc2626;
+  --priority-urgent-fg: #ffffff;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -43,6 +62,17 @@
   --primary-600: #6366f1;
   --primary-700: #818cf8;
   --primary-100: #312e81;
+  /* Status coding for dark surfaces (UI_UX_DESIGN.md §2.2). */
+  --status-todo: #94a3b8;
+  --status-todo-fg: #0b1120;
+  --status-in-progress: #60a5fa;
+  --status-in-progress-fg: #0b1120;
+  --status-in-review: #a78bfa;
+  --status-in-review-fg: #0b1120;
+  --status-blocked: #f87171;
+  --status-blocked-fg: #0b1120;
+  --status-done: #34d399;
+  --status-done-fg: #0b1120;
   --shadow-e1: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-e2: 0 4px 12px rgb(0 0 0 / 0.45);
   --shadow-e3: 0 12px 32px rgb(0 0 0 / 0.55);
@@ -63,6 +93,16 @@
     --primary-600: #6366f1;
     --primary-700: #818cf8;
     --primary-100: #312e81;
+    --status-todo: #94a3b8;
+    --status-todo-fg: #0b1120;
+    --status-in-progress: #60a5fa;
+    --status-in-progress-fg: #0b1120;
+    --status-in-review: #a78bfa;
+    --status-in-review-fg: #0b1120;
+    --status-blocked: #f87171;
+    --status-blocked-fg: #0b1120;
+    --status-done: #34d399;
+    --status-done-fg: #0b1120;
   }
 }
 
@@ -78,8 +118,8 @@ body {
   background: var(--bg-canvas);
   color: var(--text-primary);
   font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
-    sans-serif;
+    var(--font-sans), Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
   font-size: 14px;
   line-height: 1.5715;
   -webkit-font-smoothing: antialiased;
@@ -102,7 +142,8 @@ body {
 }
 
 .mono {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
 }
 
 @media (prefers-reduced-motion: reduce) {
