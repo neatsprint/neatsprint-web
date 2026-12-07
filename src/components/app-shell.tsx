@@ -5,6 +5,7 @@ import {
   Clock3,
   Eye,
   FolderKanban,
+  KeyRound,
   LayoutDashboard,
   type LucideIcon,
   LogIn,
@@ -60,6 +61,7 @@ const nav: Array<{ section: string; items: NavItem[] }> = [
         requires: ["report:transparency:view"],
       },
       { label: "Privacy & data", href: "/me/privacy", icon: ShieldCheck },
+      { label: "Security", href: "/me/security", icon: KeyRound },
     ],
   },
   {

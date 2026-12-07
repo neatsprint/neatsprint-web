@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
 
-import { ACCESS_COOKIE, REFRESH_COOKIE, gatewayFetch } from "@/lib/session";
-
-const ACCESS_MAX_AGE = 60 * 15;
-const REFRESH_MAX_AGE = 60 * 60 * 24 * 7;
+import { applySessionCookies } from "@/lib/auth-cookies";
+import { gatewayFetch } from "@/lib/session";
 
 type LoginBody = { email?: string; password?: string };
+
+type LoginData = {
+  access_token?: string;
+  refresh_token?: string;
+  user?: unknown;
+  mfa_required?: boolean;
+  mfa_token?: string;
+  expires_in?: number;
+};
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as LoginBody;
@@ -23,22 +30,29 @@ export async function POST(request: Request) {
     return NextResponse.json(payload, { status: upstream.status });
   }
 
-  const response = NextResponse.json({ data: payload.data?.user ?? null });
-  response.headers.set("Cache-Control", "no-store");
-  const secure = process.env.NODE_ENV === "production";
-  response.cookies.set(ACCESS_COOKIE, payload.data.access_token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure,
-    path: "/",
-    maxAge: ACCESS_MAX_AGE,
+  const data = (payload.data ?? {}) as LoginData;
+  if (data.mfa_required) {
+    return NextResponse.json(
+      {
+        data: {
+          mfa_required: true,
+          mfa_token: data.mfa_token,
+          expires_in: data.expires_in,
+        },
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  if (!data.access_token || !data.refresh_token) {
+    return NextResponse.json({ code: "invalid_response" }, { status: 502 });
+  }
+  const response = NextResponse.json(
+    { data: data.user ?? null },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+  return applySessionCookies(response, {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
   });
-  response.cookies.set(REFRESH_COOKIE, payload.data.refresh_token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure,
-    path: "/",
-    maxAge: REFRESH_MAX_AGE,
-  });
-  return response;
 }

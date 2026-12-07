@@ -13,6 +13,8 @@ export type SessionProfile = {
   status: string;
   roles: string[];
   permissions: string[];
+  mfa_required?: boolean;
+  mfa_enrolled?: boolean;
 };
 
 export function internalApiBase(): string {

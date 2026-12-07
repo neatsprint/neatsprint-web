@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { InviteForm } from "@/app/admin/users/invite-form";
+import { MfaResetButton } from "@/app/admin/users/mfa-reset-button";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export default async function UsersPage() {
     ? ((await usersResponse.json()) as { data: UserRow[] })
     : { data: [] };
   const canManage = profile.permissions.includes("core:user:invite");
+  const canResetMfa = profile.permissions.includes("core:user:update");
 
   let roles: RoleRow[] = [];
   let teams: Array<{ id: string; name: string }> = [];
@@ -78,6 +80,7 @@ export default async function UsersPage() {
               <th className="px-4 py-3 font-medium">Roles</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Last active</th>
+              {canResetMfa ? <th className="px-4 py-3 font-medium">Actions</th> : null}
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -113,11 +116,16 @@ export default async function UsersPage() {
                     ? new Date(user.last_login_at).toLocaleString()
                     : "Never"}
                 </td>
+                {canResetMfa ? (
+                  <td className="px-4 py-3">
+                    <MfaResetButton userId={user.id} name={user.full_name} />
+                  </td>
+                ) : null}
               </tr>
             ))}
             {usersBody.data.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-[var(--text-secondary)]">
+                <td colSpan={canResetMfa ? 6 : 5} className="px-4 py-10 text-center text-[var(--text-secondary)]">
                   No users yet. Use “Invite user” in the header to add your first teammate.
                 </td>
               </tr>
