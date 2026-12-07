@@ -129,7 +129,12 @@ function IdleNoteEditor({ segment }: { segment: IdleSegment }) {
     }).catch(() => null);
     setSaving(false);
     if (!response?.ok) {
-      toast.error("Note not saved", "Check your connection and try again.");
+      toast.error(
+        response?.status === 409 ? "Idle time is locked" : "Note not saved",
+        response?.status === 409
+          ? "Approved idle time cannot be edited. Ask a supervisor to reset it to pending."
+          : "Check your connection and try again.",
+      );
       return;
     }
     lastSaved.current = next;
@@ -547,7 +552,16 @@ export function TimesheetClient({
                                     </span>
                                   </div>
                                   {owner ? (
-                                    <IdleNoteEditor segment={segment} />
+                                    segment.review_state === "APPROVED" ? (
+                                      <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                                        {segment.note ?? "No note"}
+                                        <span className="ml-1 text-[var(--text-tertiary)]">
+                                          · locked after approval
+                                        </span>
+                                      </p>
+                                    ) : (
+                                      <IdleNoteEditor segment={segment} />
+                                    )
                                   ) : segment.note ? (
                                     <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
                                       {segment.note}

@@ -278,6 +278,27 @@ test.describe("critical journeys", () => {
       await expect(segment.getByText("Pending")).toBeVisible();
       await segment.getByRole("button", { name: "Approve" }).click();
       await expect(segment.getByText("Approved")).toBeVisible({ timeout: 15_000 });
+
+      const locked = await request.patch(`${API}/work/idle/${entry.idle_segments[0].id}`, {
+        headers: auth,
+        data: { note: "should not save" },
+      });
+      expect(locked.status()).toBe(409);
+      expect((await locked.json()).code).toBe("idle_note_locked");
+
+      // The owner sees the approved note read-only, with no editor.
+      await page.getByRole("button", { name: /Account menu/ }).click();
+      await page.getByRole("menuitem", { name: /Sign out/i }).click();
+      await expect(page).toHaveURL(/\/login/);
+      await page.getByLabel("Email").fill(MEMBER.email);
+      await page.getByLabel("Password").fill(MEMBER.password);
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(page).toHaveURL(/\/$/);
+      await page.goto("/timesheet");
+      const lockedNote = page.getByText(note, { exact: false }).first();
+      await expect(lockedNote).toBeVisible();
+      await expect(lockedNote.getByText("locked after approval")).toBeVisible();
+      await expect(lockedNote.locator("..").getByRole("textbox")).toHaveCount(0);
     } finally {
       if (entryId) {
         await request.delete(`${API}/work/entries/${entryId}`, { headers: auth });
