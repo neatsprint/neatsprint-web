@@ -116,4 +116,25 @@ test.describe("critical journeys", () => {
     await page.getByRole("button", { name: "Approve and sign in device" }).click();
     await expect(page.getByRole("heading", { name: "Device approved" })).toBeVisible();
   });
+
+  test("an invalid invitation explains what to do", async ({ page }) => {
+    await page.goto("/accept-invitation?token=not-a-real-token");
+    await expect(
+      page.getByRole("heading", { name: "This invitation is not valid" }),
+    ).toBeVisible();
+  });
+
+  test("archiving a project asks before it happens", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/projects");
+    const project = page.locator("section", { hasText: "Authentication" }).first();
+    await project.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { name: "Project settings" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Archive project" }).click();
+    const dialog = page.getByRole("dialog", { name: /Archive/ });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
 });

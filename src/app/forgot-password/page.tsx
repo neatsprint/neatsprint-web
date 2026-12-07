@@ -4,12 +4,14 @@ import { Loader2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Turnstile } from "@/components/turnstile";
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
@@ -19,7 +21,7 @@ export default function ForgotPasswordPage() {
       await fetch(`${API}/auth/forgot-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, captcha_token: captchaToken ?? undefined }),
       });
       setSent(true);
     } finally {
@@ -54,6 +56,7 @@ export default function ForgotPasswordPage() {
               {pending ? <Loader2 size={16} className="animate-spin" /> : null}
               Send reset link
             </Button>
+            <Turnstile onToken={setCaptchaToken} />
           </form>
         )}
       </div>

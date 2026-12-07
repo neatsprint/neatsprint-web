@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { GoogleLogin } from "@/components/google-login";
 import { LegalFooter } from "@/components/legal-footer";
+import { Turnstile } from "@/components/turnstile";
 import { googleErrorMessage } from "@/lib/google-error";
 import { safeNextPath } from "@/lib/next-path";
 
@@ -17,6 +18,7 @@ export default function LoginPage() {
     process.env.NEXT_PUBLIC_DEMO_CREDENTIALS === "1";
   const [email, setEmail] = useState(showDemo ? "owner@acme-labs.com" : "");
   const [password, setPassword] = useState(showDemo ? "NeatSprint!2026" : "");
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const nextRef = useRef("/");
@@ -42,7 +44,11 @@ export default function LoginPage() {
       const response = await fetch("/api/session/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({
+          email,
+          password,
+          captcha_token: captchaToken ?? undefined,
+        }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
@@ -141,6 +147,10 @@ export default function LoginPage() {
               {error}
             </p>
           ) : null}
+
+          <div className="mt-4">
+            <Turnstile onToken={setCaptchaToken} />
+          </div>
 
           <Button type="submit" className="mt-6 w-full" disabled={pending}>
             {pending ? <Loader2 size={16} className="animate-spin" /> : null}
