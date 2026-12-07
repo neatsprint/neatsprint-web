@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
 import { InviteForm } from "@/app/admin/users/invite-form";
-import { SignOutButton } from "@/app/admin/users/sign-out-button";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -61,10 +60,7 @@ export default async function UsersPage() {
             {usersBody.data.length} people in this workspace · signed in as {profile.email}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          {canManage ? <InviteForm roles={roles} teams={teams} /> : null}
-          <SignOutButton />
-        </div>
+        {canManage ? <InviteForm roles={roles} teams={teams} /> : null}
       </div>
 
       {!canManage ? (
