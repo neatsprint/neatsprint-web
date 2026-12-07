@@ -33,11 +33,21 @@ export default async function UsersPage() {
   const canManage = profile.permissions.includes("core:user:invite");
 
   let roles: RoleRow[] = [];
+  let teams: Array<{ id: string; name: string }> = [];
   if (canManage) {
-    const rolesResponse = await gatewayFetch("/iam/roles", {}, token);
+    const [rolesResponse, teamsResponse] = await Promise.all([
+      gatewayFetch("/iam/roles", {}, token),
+      gatewayFetch("/teams", {}, token),
+    ]);
     if (rolesResponse.ok) {
       const body = (await rolesResponse.json()) as { data: RoleRow[] };
       roles = body.data;
+    }
+    if (teamsResponse.ok) {
+      const body = (await teamsResponse.json()) as {
+        data: Array<{ id: string; name: string }>;
+      };
+      teams = body.data;
     }
   }
 
@@ -57,7 +67,7 @@ export default async function UsersPage() {
       {canManage ? (
         <section className="mb-4 rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-e1)]">
           <h2 className="mb-3 text-base font-semibold">Invite a teammate</h2>
-          <InviteForm roles={roles} />
+          <InviteForm roles={roles} teams={teams} />
         </section>
       ) : (
         <p className="mb-4 rounded-[var(--radius-md)] border bg-[var(--bg-subtle)] p-3 text-[13px] text-[var(--text-secondary)]">

@@ -39,6 +39,11 @@ export function SettingsForm({
     setPending(true);
     setMessage(null);
     setError(null);
+    if (values.screenshot_interval_min > values.screenshot_interval_max) {
+      setError("The minimum screenshot interval must not exceed the maximum.");
+      setPending(false);
+      return;
+    }
     try {
       const response = await fetch("/api/session/settings", {
         method: "PATCH",
@@ -64,11 +69,34 @@ export function SettingsForm({
         <label className="text-[13px] font-medium">
           Timezone
           <input
+            list="timezone-presets"
             className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 font-normal"
             value={values.timezone}
             disabled={!canEdit}
             onChange={(event) => update("timezone", event.target.value)}
           />
+          <datalist id="timezone-presets">
+            {[
+              "UTC",
+              "Europe/London",
+              "Europe/Berlin",
+              "Europe/Paris",
+              "Asia/Colombo",
+              "Asia/Kolkata",
+              "Asia/Singapore",
+              "Asia/Tokyo",
+              "Australia/Sydney",
+              "America/New_York",
+              "America/Chicago",
+              "America/Denver",
+              "America/Los_Angeles",
+            ].map((zone) => (
+              <option key={zone} value={zone} />
+            ))}
+          </datalist>
+          <span className="mt-1 block text-xs font-normal text-[var(--text-tertiary)]">
+            IANA zone, e.g. Asia/Colombo.
+          </span>
         </label>
         <label className="text-[13px] font-medium">
           Date and time format

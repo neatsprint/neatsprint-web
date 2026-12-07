@@ -6,6 +6,7 @@ type ModuleRow = {
   application_code: string;
   name: string;
   enabled: boolean;
+  description?: string | null;
 };
 
 export function ModuleToggles({
@@ -53,6 +54,11 @@ export function ModuleToggles({
             <p className="mono text-[11px] text-[var(--text-tertiary)]">
               {module.application_code}
             </p>
+            {module.description ? (
+              <p className="mt-1 max-w-md text-[12px] text-[var(--text-secondary)]">
+                {module.description}
+              </p>
+            ) : null}
           </div>
           <button
             type="button"

@@ -16,7 +16,17 @@ type TenantResponse = {
 };
 
 type ModuleResponse = {
-  data: Array<{ application_code: string; name: string; enabled: boolean }>;
+  data: Array<{
+    application_code: string;
+    name: string;
+    enabled: boolean;
+    enabled_at: string | null;
+    disabled_at: string | null;
+  }>;
+};
+
+type ApplicationResponse = {
+  data: Array<{ code: string; name: string; description: string | null }>;
 };
 
 export default async function SettingsPage() {
@@ -25,9 +35,10 @@ export default async function SettingsPage() {
   if (!profile.permissions.includes("core:tenant:read")) redirect("/");
 
   const token = await getAccessToken();
-  const [tenantResponse, modulesResponse] = await Promise.all([
+  const [tenantResponse, modulesResponse, applicationsResponse] = await Promise.all([
     gatewayFetch("/core/tenants/current", {}, token),
     gatewayFetch("/core/tenant-applications", {}, token),
+    gatewayFetch("/core/applications", {}, token),
   ]);
   if (tenantResponse.status === 401 || modulesResponse.status === 401) redirect("/login");
 
@@ -45,6 +56,19 @@ export default async function SettingsPage() {
   const modules = modulesResponse.ok
     ? ((await modulesResponse.json()) as ModuleResponse).data
     : [];
+  const descriptions =
+    applicationsResponse.ok
+      ? new Map(
+          ((await applicationsResponse.json()) as ApplicationResponse).data.map((app) => [
+            app.code,
+            app.description,
+          ]),
+        )
+      : new Map<string, string | null>();
+  const modulesWithCopy = modules.map((module) => ({
+    ...module,
+    description: descriptions.get(module.application_code) ?? null,
+  }));
   const canEdit = profile.permissions.includes("core:tenant:update");
 
   return (
@@ -73,7 +97,7 @@ export default async function SettingsPage() {
         <p className="mb-4 text-[13px] text-[var(--text-secondary)]">
           Disabled modules disappear from navigation and their APIs reject requests.
         </p>
-        <ModuleToggles initial={modules} canEdit={canEdit} />
+        <ModuleToggles initial={modulesWithCopy} canEdit={canEdit} />
       </section>
     </AppShell>
   );
