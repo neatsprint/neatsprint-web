@@ -8,13 +8,18 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     name?: string;
     description?: string;
+    lead_id?: string | null;
   };
   if (!body.name) return NextResponse.json({ code: "validation_failed" }, { status: 422 });
   const upstream = await gatewayFetch(
     "/teams",
     {
       method: "POST",
-      body: JSON.stringify({ name: body.name, description: body.description ?? null }),
+      body: JSON.stringify({
+        name: body.name,
+        description: body.description ?? null,
+        lead_id: body.lead_id ?? null,
+      }),
     },
     token,
   );

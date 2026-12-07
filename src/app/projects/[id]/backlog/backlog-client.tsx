@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -632,6 +633,7 @@ export function BacklogClient({
           </span>
           {canCreate !== false ? (
             <Button size="sm" onClick={openCreate}>
+              <Plus size={14} />
               New item
             </Button>
           ) : null}

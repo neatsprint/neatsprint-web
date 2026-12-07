@@ -170,4 +170,33 @@ test.describe("critical journeys", () => {
       drawer.getByText(/No changes recorded yet|assignee|status|priority/i).first(),
     ).toBeVisible();
   });
+
+  test("create actions open the right-aligned drawers", async ({ page }) => {
+    await signIn(page);
+
+    await page.goto("/projects");
+    await page.getByRole("button", { name: "New project" }).click();
+    let dialog = page.getByRole("dialog", { name: "New project" });
+    await expect(dialog.getByLabel("Name")).toBeVisible();
+    await expect(dialog.getByLabel("Key")).toBeVisible();
+    await expect(dialog.getByLabel("Description (optional)")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await page.goto("/teams");
+    await page.getByRole("button", { name: "Create team" }).click();
+    dialog = page.getByRole("dialog", { name: "Create team" });
+    await expect(dialog.getByLabel("Team name")).toBeVisible();
+    await expect(dialog.getByLabel("Team lead")).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await page.goto("/admin/users");
+    await page.getByRole("button", { name: "Invite user" }).click();
+    dialog = page.getByRole("dialog", { name: "Invite a teammate" });
+    await expect(dialog.getByLabel("Email address")).toBeVisible();
+    await expect(dialog.getByText("Roles", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
 });

@@ -61,19 +61,17 @@ export default async function UsersPage() {
             {usersBody.data.length} people in this workspace · signed in as {profile.email}
           </p>
         </div>
-        <SignOutButton />
+        <div className="flex items-center gap-2">
+          {canManage ? <InviteForm roles={roles} teams={teams} /> : null}
+          <SignOutButton />
+        </div>
       </div>
 
-      {canManage ? (
-        <section className="mb-4 rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-e1)]">
-          <h2 className="mb-3 text-base font-semibold">Invite a teammate</h2>
-          <InviteForm roles={roles} teams={teams} />
-        </section>
-      ) : (
+      {!canManage ? (
         <p className="mb-4 rounded-[var(--radius-md)] border bg-[var(--bg-subtle)] p-3 text-[13px] text-[var(--text-secondary)]">
           You can view users but not invite them. Ask an owner or admin for access.
         </p>
-      )}
+      ) : null}
 
       <section className="overflow-hidden rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] shadow-[var(--shadow-e1)]">
         <table className="w-full text-left text-sm">
@@ -124,7 +122,7 @@ export default async function UsersPage() {
             {usersBody.data.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 py-10 text-center text-[var(--text-secondary)]">
-                  No users yet. Invite your first teammate above.
+                  No users yet. Use “Invite user” in the header to add your first teammate.
                 </td>
               </tr>
             ) : null}

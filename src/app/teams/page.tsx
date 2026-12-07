@@ -49,7 +49,9 @@ export default async function TeamsPage() {
             {teams.length} teams · you are {profile.roles.join(", ")}
           </p>
         </div>
-        {profile.permissions.includes("team:team:manage") ? <CreateTeamForm /> : null}
+        {profile.permissions.includes("team:team:manage") ? (
+          <CreateTeamForm users={users} />
+        ) : null}
       </div>
 
       {loadFailed ? (
