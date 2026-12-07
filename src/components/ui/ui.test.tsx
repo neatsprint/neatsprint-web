@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DataTable } from "./data-table";
+import { ConfirmDialog } from "./confirm-dialog";
 import { Drawer } from "./drawer";
 import { EmptyState } from "./empty-state";
 import { KanbanColumn } from "./kanban-column";
@@ -82,5 +83,24 @@ describe("shared UI primitives", () => {
     );
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirms a destructive action and closes on Escape", () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <ConfirmDialog
+        title="Delete this screenshot?"
+        body="Your manager will see that it was deleted, but never the image."
+        confirmLabel="Delete permanently"
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />,
+    );
+    expect(screen.getByRole("dialog", { name: "Delete this screenshot?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });

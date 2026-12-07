@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
 
@@ -41,27 +42,37 @@ export function MyScreenshotsClient({
   const [tab, setTab] = useState<"PENDING" | "VISIBLE">("PENDING");
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<MyScreenshot | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
 
-  async function remove(screenshot: MyScreenshot) {
-    if (
-      !window.confirm(
-        "Delete this screenshot?\n\nYour manager will see that it was deleted, but never the image. This cannot be undone.",
-      )
-    ) {
-      return;
-    }
-    const response = await fetch(`/api/session/monitor/screenshots/${screenshot.id}`, {
+  function toggleReveal(id: string) {
+    setRevealed((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    const response = await fetch(`/api/session/monitor/screenshots/${pendingDelete.id}`, {
       method: "DELETE",
     }).catch(() => null);
+    setDeleting(false);
     if (!response || !response.ok) {
+      setPendingDelete(null);
       setError("That screenshot could not be deleted.");
       return;
     }
+    setPendingDelete(null);
     router.refresh();
   }
 
@@ -107,12 +118,30 @@ export function MyScreenshotsClient({
             >
               <div className="relative aspect-video bg-[var(--bg-subtle)]">
                 {screenshot.content_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={`/api/session${screenshot.content_url.replace("/api/v1", "")}`}
-                    alt={`Capture from ${new Date(screenshot.captured_at).toLocaleString()}`}
-                    className="h-full w-full object-cover"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => toggleReveal(screenshot.id)}
+                    aria-pressed={revealed.has(screenshot.id)}
+                    aria-label={
+                      revealed.has(screenshot.id) ? "Hide screenshot" : "Reveal screenshot"
+                    }
+                    className="relative block h-full w-full overflow-hidden"
+                  >
+                    {/* Blurred until revealed so a passer-by cannot read it (S-13). */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/session${screenshot.content_url.replace("/api/v1", "")}`}
+                      alt={`Capture from ${new Date(screenshot.captured_at).toLocaleString()}`}
+                      className={`h-full w-full object-cover transition duration-200${
+                        revealed.has(screenshot.id) ? "" : " scale-105 blur-xl"
+                      }`}
+                    />
+                    {revealed.has(screenshot.id) ? null : (
+                      <span className="absolute inset-0 grid place-items-center bg-black/25 text-[12px] font-medium text-white">
+                        Click to reveal
+                      </span>
+                    )}
+                  </button>
                 ) : (
                   <div className="flex h-full items-center justify-center text-[13px] text-[var(--text-tertiary)]">
                     Deleted
@@ -144,7 +173,7 @@ export function MyScreenshotsClient({
                     variant="danger"
                     size="sm"
                     disabled={!screenshot.can_delete}
-                    onClick={() => void remove(screenshot)}
+                    onClick={() => setPendingDelete(screenshot)}
                   >
                     <Trash2 size={14} />
                     Delete
@@ -155,6 +184,17 @@ export function MyScreenshotsClient({
           ))}
         </div>
       )}
+
+      {pendingDelete ? (
+        <ConfirmDialog
+          title="Delete this screenshot?"
+          body="Your manager will see that it was deleted, but never the image. This cannot be undone."
+          confirmLabel="Delete permanently"
+          pending={deleting}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={() => void confirmDelete()}
+        />
+      ) : null}
     </div>
   );
 }

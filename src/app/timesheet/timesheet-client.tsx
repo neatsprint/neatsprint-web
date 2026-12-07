@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -90,6 +91,8 @@ export function TimesheetClient({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [confirmEntry, setConfirmEntry] = useState<TimesheetEntry | null>(null);
+  const [removing, setRemoving] = useState(false);
   // Entry times are formatted in the viewer's timezone, which the server cannot know.
   // Render them only after mount so the first client render matches the server HTML.
   const [mounted, setMounted] = useState(false);
@@ -191,15 +194,19 @@ export function TimesheetClient({
     router.refresh();
   }
 
-  async function remove(entry: TimesheetEntry) {
-    if (!window.confirm("Delete this time entry?")) return;
-    const response = await fetch(`/api/session/work/entries/${entry.id}`, {
+  async function remove() {
+    if (!confirmEntry) return;
+    setRemoving(true);
+    const response = await fetch(`/api/session/work/entries/${confirmEntry.id}`, {
       method: "DELETE",
     }).catch(() => null);
+    setRemoving(false);
     if (!response?.ok) {
+      setConfirmEntry(null);
       setError("That entry could not be deleted.");
       return;
     }
+    setConfirmEntry(null);
     router.refresh();
   }
 
@@ -346,7 +353,7 @@ export function TimesheetClient({
                             <button
                               type="button"
                               aria-label="Delete entry"
-                              onClick={() => void remove(entry)}
+                              onClick={() => setConfirmEntry(entry)}
                               className="text-[var(--danger-600)]"
                             >
                               <Trash2 size={13} />
@@ -469,6 +476,19 @@ export function TimesheetClient({
             </div>
           </div>
         </Drawer>
+      ) : null}
+
+      {confirmEntry ? (
+        <ConfirmDialog
+          title="Delete this time entry?"
+          body={`${formatDuration(confirmEntry.duration_seconds)}${
+            confirmEntry.comment ? ` · ${confirmEntry.comment}` : ""
+          }. This cannot be undone.`}
+          confirmLabel="Delete entry"
+          pending={removing}
+          onCancel={() => setConfirmEntry(null)}
+          onConfirm={() => void remove()}
+        />
       ) : null}
     </div>
   );
