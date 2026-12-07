@@ -12,7 +12,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { AssignedItems } from "@/components/assigned-items";
 import { Button } from "@/components/ui/button";
-import { assignedItems } from "@/lib/assigned";
+import { formatDate, parseDay } from "@/lib/dates";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
 import { formatDuration } from "@/lib/utils";
 
@@ -27,8 +27,29 @@ type Item = {
   assignee_id: string | null;
   estimate_points: number | null;
   sprint_id: string | null;
+  project_id: string;
 };
-type Sprint = { id: string; name: string; state: string };
+type Sprint = {
+  id: string;
+  project_id: string;
+  name: string;
+  state: string;
+  goal: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  items: Item[];
+};
+type MyDay = {
+  projects: Project[];
+  sprints: Sprint[];
+  assigned_items: Item[];
+  completed_today: number;
+};
+type Today = {
+  current: { state: string; elapsed_seconds: number } | null;
+  total_seconds: number;
+  idle_seconds: number;
+};
 
 export default async function DashboardPage() {
   const profile = await getProfile();
@@ -46,95 +67,47 @@ export default async function DashboardPage() {
     );
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const todayISO = new Date().toISOString().slice(0, 10);
   const canReports = profile.permissions.includes("report:productivity:view");
-  const canAgile = profile.permissions.includes("report:agile:view");
 
-  const [currentResponse, sheetResponse, shotsResponse, projectsResponse, teamsResponse] =
-    await Promise.all([
-      gatewayFetch("/work/current", {}, token),
-      gatewayFetch(`/work/timesheet?from=${today}&to=${today}`, {}, token),
-      gatewayFetch(`/monitor/screenshots/mine?from=${today}&to=${today}`, {}, token),
-      gatewayFetch("/tasks/projects", {}, token),
-      gatewayFetch("/teams", {}, token),
-    ]);
-  const current = currentResponse.ok
-    ? ((await currentResponse.json()) as { data: { state: string; elapsed_seconds: number } | null })
-        .data
-    : null;
-  const sheet = sheetResponse.ok
-    ? ((await sheetResponse.json()) as { data: { total_seconds: number } }).data
-    : { total_seconds: 0 };
+  // Three gateway calls: task aggregate, worklog totals, monitoring captures (UX-W-08).
+  const [dayResponse, todayResponse, shotsResponse] = await Promise.all([
+    gatewayFetch("/tasks/my-day", {}, token),
+    gatewayFetch("/work/today", {}, token),
+    gatewayFetch(`/monitor/screenshots/mine?from=${todayISO}&to=${todayISO}`, {}, token),
+  ]);
+
+  const myDay: MyDay = dayResponse.ok
+    ? ((await dayResponse.json()) as { data: MyDay }).data
+    : { projects: [], sprints: [], assigned_items: [], completed_today: 0 };
+  const today: Today = todayResponse.ok
+    ? ((await todayResponse.json()) as { data: Today }).data
+    : { current: null, total_seconds: 0, idle_seconds: 0 };
   const shots = shotsResponse.ok
     ? ((await shotsResponse.json()) as { data: Array<{ state: string }> }).data
     : [];
-  const projects = projectsResponse.ok
-    ? ((await projectsResponse.json()) as { data: Project[] }).data
-    : [];
-  const teams = teamsResponse.ok
-    ? ((await teamsResponse.json()) as { data: unknown[] }).data
-    : [];
 
-  const backlogs = await Promise.all(
-    projects.slice(0, 8).map(async (project) => {
-      const response = await gatewayFetch(
-        `/tasks/projects/${project.id}/backlog`,
-        {},
-        token,
-      );
-      if (!response.ok) return [] as Array<Item & { project_id: string }>;
-      const payload = (await response.json()) as { data: Item[] };
-      return payload.data.map((item) => ({ ...item, project_id: project.id }) as Item & { project_id: string });
-    }),
-  );
-  const sprintLists = await Promise.all(
-    projects.slice(0, 8).map(async (project) => {
-      const response = await gatewayFetch(`/tasks/sprints?project_id=${project.id}`, {}, token);
-      if (!response.ok) return [] as Sprint[];
-      return ((await response.json()) as { data: Sprint[] }).data;
-    }),
-  );
-  const activeSprints = sprintLists.flat().filter((sprint) => sprint.state === "ACTIVE");
-  const activeSprintIds = new Set(activeSprints.map((sprint) => sprint.id));
-  const assigned = assignedItems(backlogs.flat(), profile.id, activeSprintIds);
-
-  const activeSprint: Sprint | null = activeSprints[0] ?? null;
-  let sprintItems: Item[] = [];
-  if (activeSprint) {
-    const itemsResponse = await gatewayFetch(
-      `/tasks/sprints/${activeSprint.id}/items`,
-      {},
-      token,
-    );
-    if (itemsResponse.ok) {
-      sprintItems = ((await itemsResponse.json()) as { data: Item[] }).data;
-    }
-  }
-
-  const completionResponse = canAgile
-    ? await gatewayFetch(`/reports/completion?from=${today}&to=${today}`, {}, token)
-    : null;
-  const completedToday =
-    completionResponse && completionResponse.ok
-      ? ((await completionResponse.json()) as { data: { completed: number } }).data.completed
-      : 0;
-
-  const captures = shots.filter((shot) => shot.state !== "DELETED").length;
-  const deletions = shots.filter((shot) => shot.state === "DELETED").length;
+  const { projects, sprints, assigned_items: assigned, completed_today: completedToday } = myDay;
+  const current = today.current;
+  const activeSprint = sprints[0] ?? null;
+  const sprintItems = activeSprint?.items ?? [];
   const sprintDone = sprintItems.filter((item) => item.status === "DONE").length;
   const sprintTotal = sprintItems.length;
-  const sprintPoints = sprintItems.reduce(
-    (sum, item) => sum + (item.estimate_points ?? 0),
-    0,
-  );
+  const sprintPoints = sprintItems.reduce((sum, item) => sum + (item.estimate_points ?? 0), 0);
   const donePoints = sprintItems
     .filter((item) => item.status === "DONE")
     .reduce((sum, item) => sum + (item.estimate_points ?? 0), 0);
 
+  const captures = shots.filter((shot) => shot.state !== "DELETED").length;
+  const deletions = shots.filter((shot) => shot.state === "DELETED").length;
+
   const checklist = [
-    { label: "Invite your team", done: teams.length > 0 },
-    { label: "Create your first project", done: projects.length > 0 },
-    { label: "Start a timer", done: sheet.total_seconds > 0 || current !== null },
+    { label: "Create your first project", done: projects.length > 0, href: "/projects" },
+    {
+      label: "Plan your first sprint",
+      done: sprints.length > 0,
+      href: projects[0] ? `/projects/${projects[0].id}/planning` : "/projects",
+    },
   ];
 
   return (
@@ -182,7 +155,9 @@ export default async function DashboardPage() {
                 ) : (
                   <Circle size={15} className="text-[var(--text-tertiary)]" />
                 )}
-                {item.label}
+                <Link href={item.href} className="hover:underline">
+                  {item.label}
+                </Link>
               </li>
             ))}
           </ul>
@@ -221,8 +196,11 @@ export default async function DashboardPage() {
             )}
           </div>
           <p className="mt-3 text-xs text-[var(--text-tertiary)]">
-            {formatDuration(sheet.total_seconds)} tracked today · {assigned.length}{" "}
-            {assigned.length === 1 ? "assigned item" : "assigned items"}
+            {formatDuration(today.total_seconds)} tracked today
+            {today.idle_seconds > 0
+              ? ` · ${formatDuration(today.idle_seconds)} idle`
+              : ""}{" "}
+            · {assigned.length} {assigned.length === 1 ? "assigned item" : "assigned items"}
           </p>
           <AssignedItems items={assigned} />
         </section>
@@ -232,8 +210,24 @@ export default async function DashboardPage() {
           {activeSprint ? (
             <>
               <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-                {activeSprint.name} · {sprintDone}/{sprintTotal} items done
+                <Link
+                  href={`/projects/${activeSprint.project_id}/planning?sprint=${activeSprint.id}`}
+                  className="hover:underline"
+                >
+                  {activeSprint.name}
+                </Link>{" "}
+                · {sprintDone}/{sprintTotal} items done
+                {activeSprint.start_date && activeSprint.end_date
+                  ? ` · ${formatDate(parseDay(activeSprint.start_date))} – ${formatDate(
+                      parseDay(activeSprint.end_date),
+                    )}`
+                  : ""}
               </p>
+              {activeSprint.goal ? (
+                <p className="mt-1 text-[12px] text-[var(--text-tertiary)]">
+                  Goal: {activeSprint.goal}
+                </p>
+              ) : null}
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                 <div
                   className="h-full bg-[var(--primary-600)]"
@@ -254,7 +248,7 @@ export default async function DashboardPage() {
               </p>
             </div>
           )}
-          {canAgile ? (
+          {canReports ? (
             <p className="mt-3 text-[12px] text-[var(--text-tertiary)]">
               {completedToday} items completed today
             </p>

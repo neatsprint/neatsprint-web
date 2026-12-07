@@ -8,6 +8,7 @@ import { Drawer } from "./drawer";
 import { EmptyState } from "./empty-state";
 import { KanbanColumn } from "./kanban-column";
 import { PriorityBadge, StatusBadge } from "./task-badges";
+import { ToastProvider, useToast } from "./toast";
 import { UserPill } from "./user-pill";
 
 afterEach(cleanup);
@@ -102,5 +103,36 @@ describe("shared UI primitives", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows and dismisses a success toast", () => {
+    function Trigger() {
+      const toast = useToast();
+      return (
+        <button type="button" onClick={() => toast.success("View saved", "Filters kept")}>
+          Save view
+        </button>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save view" }));
+    expect(screen.getByText("View saved")).toBeTruthy();
+    expect(screen.getByText("Filters kept")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss notification" }));
+    expect(screen.queryByText("View saved")).toBeNull();
+  });
+
+  it("gives components outside a provider a no-op toast API", () => {
+    function Safe() {
+      const toast = useToast();
+      toast.error("ignored");
+      return <p>Safe</p>;
+    }
+    render(<Safe />);
+    expect(screen.getByText("Safe")).toBeTruthy();
   });
 });

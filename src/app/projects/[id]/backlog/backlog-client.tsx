@@ -17,6 +17,7 @@ import {
   statusClass,
 } from "@/components/ui/task-badges";
 import { UserPill } from "@/components/ui/user-pill";
+import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 export type BacklogItem = {
@@ -130,6 +131,7 @@ export function BacklogClient({
   canAssign: boolean;
   canDelete: boolean;
 }) {
+  const toast = useToast();
   const [items, setItems] = useState(initialItems);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -242,6 +244,7 @@ export function BacklogClient({
     setViews((current) => [...current, payload.data]);
     setSelectedView(payload.data.id);
     setViewName(null);
+    toast.success("View saved", name.trim());
   }
 
   async function deleteView() {
@@ -251,11 +254,12 @@ export function BacklogClient({
       { method: "DELETE" },
     ).catch(() => null);
     if (!response?.ok) {
-      setError("That view could not be deleted.");
+      toast.error("View not deleted", "Check your connection and try again.");
       return;
     }
     setViews((current) => current.filter((view) => view.id !== selectedView));
     setSelectedView("");
+    toast.success("View deleted");
   }
 
   function openCreate() {
@@ -301,6 +305,7 @@ export function BacklogClient({
     const payload = (await response.json()) as { data: BacklogItem };
     setItems((current) => [...current, payload.data]);
     setCreating(false);
+    toast.success("Item created", payload.data.key);
   }
 
   function displayName(userId: string | null): string {
@@ -328,12 +333,12 @@ export function BacklogClient({
         if (response.ok) return true;
         const body = (await response.json().catch(() => ({}))) as { detail?: string };
         setItems(previous);
-        setError(body.detail ?? "That change could not be saved.");
+        toast.error("Change not saved", body.detail ?? "That change could not be saved.");
         return false;
       })
       .catch(() => {
         setItems(previous);
-        setError("That change could not be saved.");
+        toast.error("Change not saved", "Check your connection and try again.");
         return false;
       });
   }
@@ -354,12 +359,12 @@ export function BacklogClient({
         if (response.ok) return true;
         const body = (await response.json().catch(() => ({}))) as { detail?: string };
         setItems(previous);
-        setError(body.detail ?? "That status change is not allowed.");
+        toast.error("Status not changed", body.detail ?? "That status change is not allowed.");
         return false;
       })
       .catch(() => {
         setItems(previous);
-        setError("That status change is not allowed.");
+        toast.error("Status not changed", "That status change is not allowed.");
         return false;
       });
   }
@@ -472,13 +477,14 @@ export function BacklogClient({
     setPendingBulk(false);
     if (responses.some((response) => !response || !response.ok)) {
       await reload();
-      setError("Some items could not be updated. The list has been refreshed.");
+      toast.error("Some items were not updated", "The list has been refreshed.");
       return;
     }
     setItems((current) =>
       current.map((item) => (selected.has(item.id) ? { ...item, ...updates } : item)),
     );
     setSelected(new Set());
+    toast.success(`${ids.length} item${ids.length === 1 ? "" : "s"} updated`);
   }
 
   async function bulkDelete() {
@@ -494,13 +500,14 @@ export function BacklogClient({
     setPendingBulk(false);
     if (responses.some((response) => !response || !response.ok)) {
       await reload();
-      setError("Some items could not be deleted. The list has been refreshed.");
       setConfirmDelete(false);
+      toast.error("Some items were not deleted", "The list has been refreshed.");
       return;
     }
     setItems((current) => current.filter((item) => !selected.has(item.id)));
     setSelected(new Set());
     setConfirmDelete(false);
+    toast.success(`${ids.length} item${ids.length === 1 ? "" : "s"} deleted`);
   }
 
   return (

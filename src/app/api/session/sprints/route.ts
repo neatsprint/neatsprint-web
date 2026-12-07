@@ -8,7 +8,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     project_id?: string;
     name?: string;
-    goal?: string;
+    goal?: string | null;
+    start_date?: string | null;
+    end_date?: string | null;
   };
   if (!body.project_id || !body.name) {
     return NextResponse.json({ code: "validation_failed" }, { status: 422 });
@@ -21,6 +23,8 @@ export async function POST(request: Request) {
         project_id: body.project_id,
         name: body.name,
         goal: body.goal ?? null,
+        start_date: body.start_date ?? null,
+        end_date: body.end_date ?? null,
       }),
     },
     token,

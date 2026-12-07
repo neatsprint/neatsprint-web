@@ -97,6 +97,8 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
       <BoardClient
         initialColumns={columns}
         users={users}
+        sprints={sprints}
+        canEdit={profile.permissions.includes("task:item:edit")}
         canTransition={profile.permissions.includes("task:item:transition")}
         canComment={profile.permissions.includes("task:item:comment")}
       />

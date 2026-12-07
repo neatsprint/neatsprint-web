@@ -9,6 +9,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { PriorityBadge } from "@/components/ui/task-badges";
+import { useToast } from "@/components/ui/toast";
+import { formatDate, parseDay } from "@/lib/dates";
 
 type Item = {
   id: string;
@@ -19,28 +21,42 @@ type Item = {
   priority: string;
 };
 
-type Sprint = { id: string; name: string; state: string } | null;
+type Sprint = {
+  id: string;
+  name: string;
+  state: string;
+  goal?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+};
 
 export function PlanningClient({
   projectId,
   sprint,
+  sprints,
   backlog,
   sprintItems,
   canManage,
 }: {
   projectId: string;
-  sprint: Sprint;
+  sprint: Sprint | null;
+  sprints: Sprint[];
   backlog: Item[];
   sprintItems: Item[];
   canManage: boolean;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [goal, setGoal] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
   const [confirmComplete, setConfirmComplete] = useState(false);
 
-  async function call(key: string, url: string, init: RequestInit) {
+  async function call(key: string, url: string, init: RequestInit, message?: string) {
     setPending(key);
     setError(null);
     const response = await fetch(url, init).catch(() => null);
@@ -51,39 +67,110 @@ export function PlanningClient({
       return false;
     }
     setPending(null);
+    if (message) toast.success(message);
     router.refresh();
     return true;
   }
 
   async function createSprint(event: React.FormEvent) {
     event.preventDefault();
-    if (!name.trim()) return;
-    const ok = await call("create", "/api/session/sprints", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ project_id: projectId, name }),
-    });
-    if (ok) setName("");
+    setFormError(null);
+    if (!name.trim()) {
+      setFormError("Give the sprint a name.");
+      return;
+    }
+    if (startDate && endDate && endDate < startDate) {
+      setFormError("The end date must be on or after the start date.");
+      return;
+    }
+    const ok = await call(
+      "create",
+      "/api/session/sprints",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project_id: projectId,
+          name: name.trim(),
+          goal: goal.trim() || null,
+          start_date: startDate || null,
+          end_date: endDate || null,
+        }),
+      },
+      "Sprint created",
+    );
+    if (ok) {
+      setName("");
+      setGoal("");
+      setStartDate("");
+      setEndDate("");
+    }
   }
 
   if (!sprint) {
     return (
-      <div className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-6">
+      <div className="max-w-2xl rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-6">
         <h2 className="text-base font-semibold">Plan a sprint</h2>
         <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-          Create a sprint, add items, then start it when the scope is committed.
+          Create a sprint with a goal and dates, add items, then start it when the scope is
+          committed.
         </p>
-        <form onSubmit={createSprint} className="mt-4 flex gap-2">
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Sprint 1"
-            className="h-10 flex-1 rounded-[var(--radius-md)] border px-3 text-[13px]"
-          />
+        <form onSubmit={createSprint} className="mt-4 space-y-3">
+          <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
+            Sprint name
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Sprint 1"
+              className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 text-[13px]"
+            />
+          </label>
+          <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
+            Goal
+            <textarea
+              value={goal}
+              onChange={(event) => setGoal(event.target.value)}
+              rows={3}
+              maxLength={2000}
+              placeholder="Ship a stable sign-in flow for every workspace."
+              className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-[13px]"
+            />
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
+              Start date
+              <input
+                type="date"
+                value={startDate}
+                onChange={(event) => setStartDate(event.target.value)}
+                className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 text-[13px]"
+              />
+            </label>
+            <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
+              End date
+              <input
+                type="date"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(event) => setEndDate(event.target.value)}
+                className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 text-[13px]"
+              />
+            </label>
+          </div>
+          {formError ? (
+            <p role="alert" className="text-[13px] text-[var(--danger-600)]">
+              {formError}
+            </p>
+          ) : null}
           <Button type="submit" disabled={!canManage || pending === "create"}>
             {pending === "create" ? <Loader2 size={16} className="animate-spin" /> : null}
             Create sprint
           </Button>
+          {!canManage ? (
+            <p className="text-[12px] text-[var(--text-tertiary)]">
+              Only planners can create sprints.
+            </p>
+          ) : null}
         </form>
         {error ? <InlineAlert>{error}</InlineAlert> : null}
       </div>
@@ -96,43 +183,85 @@ export function PlanningClient({
     <div>
       {error ? <InlineAlert>{error}</InlineAlert> : null}
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4">
-        <div>
-          <h2 className="text-base font-semibold">
-            {sprint.name} <span className="text-[12px] font-normal text-[var(--text-tertiary)]">({sprint.state})</span>
-          </h2>
-          <p className="text-[13px] text-[var(--text-secondary)]">
-            {sprintItems.length} items · {committed} points committed
-          </p>
+      <div className="mb-4 rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold">{sprint.name}</h2>
+              <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]">
+                {sprint.state}
+              </span>
+              {sprints.length > 1 ? (
+                <select
+                  aria-label="Switch sprint"
+                  value={sprint.id}
+                  onChange={(event) =>
+                    router.push(`/projects/${projectId}/planning?sprint=${event.target.value}`)
+                  }
+                  className="h-8 rounded-[var(--radius-md)] border bg-[var(--bg-surface)] px-2 text-[12px]"
+                >
+                  {sprints.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name}
+                      {entry.state === "ACTIVE"
+                        ? " · active"
+                        : entry.state === "COMPLETED"
+                          ? " · completed"
+                          : ""}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+            </div>
+            <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+              {sprint.start_date && sprint.end_date
+                ? `${formatDate(parseDay(sprint.start_date))} – ${formatDate(parseDay(sprint.end_date))} · `
+                : ""}
+              {sprintItems.length} items · {committed} points committed
+            </p>
+            {sprint.goal ? (
+              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+                <span className="font-medium">Goal:</span> {sprint.goal}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex gap-2">
+            {sprint.state === "PLANNED" && canManage ? (
+              <Button
+                onClick={() =>
+                  void call(
+                    "start",
+                    `/api/session/sprints/${sprint.id}/start`,
+                    { method: "POST", body: "{}" },
+                    "Sprint started",
+                  )
+                }
+                disabled={sprintItems.length === 0 || pending === "start"}
+              >
+                {pending === "start" ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Play size={16} />
+                )}
+                Start sprint
+              </Button>
+            ) : null}
+            {sprint.state === "ACTIVE" && canManage ? (
+              <Button
+                variant="secondary"
+                onClick={() => setConfirmComplete(true)}
+                disabled={pending === "complete"}
+              >
+                {pending === "complete" ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <CheckCircle2 size={16} />
+                )}
+                Complete sprint
+              </Button>
+            ) : null}
+          </div>
         </div>
-        {sprint.state === "PLANNED" && canManage ? (
-          <Button
-            onClick={() =>
-              call("start", `/api/session/sprints/${sprint.id}/start`, {
-                method: "POST",
-                body: "{}",
-              })
-            }
-            disabled={sprintItems.length === 0 || pending === "start"}
-          >
-            {pending === "start" ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
-            Start sprint
-          </Button>
-        ) : null}
-        {sprint.state === "ACTIVE" && canManage ? (
-          <Button
-            variant="secondary"
-            onClick={() => setConfirmComplete(true)}
-            disabled={pending === "complete"}
-          >
-            {pending === "complete" ? (
-              <Loader2 size={16} className="animate-spin" />
-            ) : (
-              <CheckCircle2 size={16} />
-            )}
-            Complete sprint
-          </Button>
-        ) : null}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -234,10 +363,12 @@ export function PlanningClient({
           onCancel={() => setConfirmComplete(false)}
           onConfirm={() => {
             setConfirmComplete(false);
-            void call("complete", `/api/session/sprints/${sprint.id}/complete`, {
-              method: "POST",
-              body: "{}",
-            });
+            void call(
+              "complete",
+              `/api/session/sprints/${sprint.id}/complete`,
+              { method: "POST", body: "{}" },
+              "Sprint completed",
+            );
           }}
         />
       ) : null}

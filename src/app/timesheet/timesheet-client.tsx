@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { useToast } from "@/components/ui/toast";
 import { formatDate, formatWeekday, formatWeekRange, isToday } from "@/lib/dates";
 import { addDays, isoDate } from "@/lib/week";
 import { formatDuration } from "@/lib/utils";
@@ -83,6 +84,7 @@ export function TimesheetClient({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const toast = useToast();
   const [editing, setEditing] = useState<TimesheetEntry | null>(null);
   const [sprintId, setSprintId] = useState("");
   const [itemId, setItemId] = useState("");
@@ -193,6 +195,7 @@ export function TimesheetClient({
     }
     setSaving(false);
     setOpen(false);
+    toast.success(editing ? "Entry updated" : "Time logged");
     router.refresh();
   }
 
@@ -205,10 +208,11 @@ export function TimesheetClient({
     setRemoving(false);
     if (!response?.ok) {
       setConfirmEntry(null);
-      setError("That entry could not be deleted.");
+      toast.error("Entry not deleted", "Check your connection and try again.");
       return;
     }
     setConfirmEntry(null);
+    toast.success("Entry deleted");
     router.refresh();
   }
 

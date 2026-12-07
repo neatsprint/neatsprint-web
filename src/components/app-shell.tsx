@@ -23,71 +23,121 @@ import { NotificationBell } from "@/components/notification-bell";
 import { LegalFooter } from "@/components/legal-footer";
 import { GlobalSearch } from "@/components/global-search";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ToastProvider } from "@/components/ui/toast";
 import { UserMenu } from "@/components/user-menu";
 import { cn } from "@/lib/utils";
 
 type NavItem = {
   label: string;
-  href?: string;
+  href: string;
   icon: LucideIcon;
-  enabled: boolean;
+  /** Any one of these permissions reveals the item; omitted means everyone. */
+  requires?: string[];
 };
 
 const nav: Array<{ section: string; items: NavItem[] }> = [
   {
     section: "Work",
     items: [
-      { label: "Dashboard", href: "/", icon: LayoutDashboard, enabled: true },
-      { label: "Projects", href: "/projects", icon: FolderKanban, enabled: true },
-      { label: "Timesheet", href: "/timesheet", icon: Clock3, enabled: true },
-      { label: "My screenshots", href: "/me/screenshots", icon: ShieldCheck, enabled: true },
-      { label: "Transparency", href: "/me/transparency", icon: Eye, enabled: true },
-      { label: "Privacy & data", href: "/me/privacy", icon: ShieldCheck, enabled: true },
+      { label: "Dashboard", href: "/", icon: LayoutDashboard },
+      {
+        label: "Projects",
+        href: "/projects",
+        icon: FolderKanban,
+        requires: ["task:project:view"],
+      },
+      { label: "Timesheet", href: "/timesheet", icon: Clock3, requires: ["work:log:view_own"] },
+      {
+        label: "My screenshots",
+        href: "/me/screenshots",
+        icon: ShieldCheck,
+        requires: ["monitor:data:view_own"],
+      },
+      {
+        label: "Transparency",
+        href: "/me/transparency",
+        icon: Eye,
+        requires: ["report:transparency:view"],
+      },
+      { label: "Privacy & data", href: "/me/privacy", icon: ShieldCheck },
     ],
   },
   {
     section: "Team",
     items: [
-      { label: "Teams", href: "/teams", icon: Users, enabled: true },
-      { label: "Monitoring", href: "/monitor", icon: Eye, enabled: true },
+      { label: "Teams", href: "/teams", icon: Users, requires: ["team:team:view"] },
+      {
+        label: "Monitoring",
+        href: "/monitor",
+        icon: Eye,
+        requires: ["monitor:data:view_team", "monitor:data:view_all"],
+      },
     ],
   },
   {
     section: "Insights",
-    items: [{ label: "Reports", href: "/reports", icon: BarChart3, enabled: true }],
+    items: [
+      {
+        label: "Reports",
+        href: "/reports",
+        icon: BarChart3,
+        requires: ["report:productivity:view", "report:agile:view", "report:monitoring:view"],
+      },
+    ],
   },
   {
     section: "Admin",
     items: [
-      { label: "Users", href: "/admin/users", icon: Users, enabled: true },
-      { label: "Roles", href: "/admin/roles", icon: ShieldCheck, enabled: true },
-      { label: "Settings", href: "/admin/settings", icon: Settings, enabled: true },
-      { label: "Audit", href: "/admin/audit", icon: ShieldCheck, enabled: true },
+      {
+        label: "Users",
+        href: "/admin/users",
+        icon: Users,
+        requires: ["core:user:read", "core:user:invite", "core:user:update"],
+      },
+      { label: "Roles", href: "/admin/roles", icon: ShieldCheck, requires: ["core:role:read"] },
+      {
+        label: "Settings",
+        href: "/admin/settings",
+        icon: Settings,
+        requires: ["core:tenant:read"],
+      },
+      { label: "Audit", href: "/admin/audit", icon: ShieldCheck, requires: ["report:audit:view"] },
     ],
   },
 ];
 
+const mobileNav: Array<{ label: string; href: string; requires?: string[] }> = [
+  { label: "Projects", href: "/projects", requires: ["task:project:view"] },
+  { label: "Timesheet", href: "/timesheet", requires: ["work:log:view_own"] },
+  { label: "Screenshots", href: "/me/screenshots", requires: ["monitor:data:view_own"] },
+  {
+    label: "Reports",
+    href: "/reports",
+    requires: ["report:productivity:view", "report:agile:view", "report:monitoring:view"],
+  },
+  { label: "Teams", href: "/teams", requires: ["team:team:view"] },
+  {
+    label: "Monitoring",
+    href: "/monitor",
+    requires: ["monitor:data:view_team", "monitor:data:view_all"],
+  },
+];
+
+function allowed(
+  permissions: ReadonlySet<string>,
+  item: { requires?: string[] },
+): boolean {
+  return !item.requires || item.requires.some((permission) => permissions.has(permission));
+}
+
 function NavLink({ item }: { item: NavItem }) {
   const pathname = usePathname();
-  const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href ?? "~");
+  const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
   const Icon = item.icon;
-
-  if (!item.enabled) {
-    return (
-      <span
-        aria-disabled="true"
-        title="Available in a later milestone"
-        className="flex cursor-not-allowed items-center gap-3 rounded-[var(--radius-md)] px-3 py-2 text-[var(--text-tertiary)]"
-      >
-        <Icon size={18} />
-        <span>{item.label}</span>
-      </span>
-    );
-  }
 
   return (
     <Link
-      href={item.href ?? "/"}
+      href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2 transition-colors",
@@ -106,6 +156,7 @@ type ShellProfile = {
   full_name: string;
   email: string;
   roles: string[];
+  permissions: string[];
 };
 
 type ShellTimer = {
@@ -124,6 +175,7 @@ function formatElapsed(seconds: number): string {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [profile, setProfile] = useState<ShellProfile | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [timer, setTimer] = useState<ShellTimer | null>(null);
@@ -179,9 +231,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const elapsed = timer ? timer.elapsed + (now - timer.fetchedAt) / 1000 : 0;
+  const permissions = new Set(profile?.permissions ?? []);
+  const visibleNav = nav
+    .map((group) => ({ ...group, items: group.items.filter((item) => allowed(permissions, item)) }))
+    .filter((group) => group.items.length > 0);
 
   return (
-    <div className="flex min-h-screen">
+    <ToastProvider>
+      <div className="flex min-h-screen">
       <a
         href="#main"
         className="sr-only z-50 rounded bg-[var(--primary-600)] px-3 py-2 text-white focus:not-sr-only focus:absolute focus:left-3 focus:top-3"
@@ -201,7 +258,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto p-3">
-          {nav.map((group) => (
+          {visibleNav.map((group) => (
             <div key={group.section}>
               <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]">
                 {group.section}
@@ -294,27 +351,33 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Mobile"
             className="mb-4 flex gap-1 overflow-x-auto border-b pb-2 text-[12px] md:hidden"
           >
-            {([
-              ["Projects", "/projects"],
-              ["Timesheet", "/timesheet"],
-              ["Screenshots", "/me/screenshots"],
-              ["Reports", "/reports"],
-              ["Teams", "/teams"],
-              ["Monitoring", "/monitor"],
-            ] as const).map(([label, href]) => (
-              <Link
-                key={href}
-                href={href}
-                className="shrink-0 rounded-[var(--radius-md)] px-2 py-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-              >
-                {label}
-              </Link>
-            ))}
+            {mobileNav
+              .filter((item) => allowed(permissions, item))
+              .map((item) => {
+                const active =
+                  item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "shrink-0 rounded-[var(--radius-md)] px-2 py-1",
+                      active
+                        ? "bg-[var(--primary-100)] font-medium text-[var(--primary-700)]"
+                        : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]",
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
           </nav>
           {children}
           <LegalFooter />
         </main>
       </div>
-    </div>
+      </div>
+    </ToastProvider>
   );
 }

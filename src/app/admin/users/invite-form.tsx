@@ -4,11 +4,13 @@ import { Loader2, UserPlus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 
 type Role = { id: string; code: string; name: string };
 type Team = { id: string; name: string };
 
 export function InviteForm({ roles, teams }: { roles: Role[]; teams: Team[] }) {
+  const toast = useToast();
   const defaultRole = roles.find((role) => role.code === "MEMBER")?.id ?? roles[0]?.id;
   const [email, setEmail] = useState("");
   const [roleIds, setRoleIds] = useState<string[]>(defaultRole ? [defaultRole] : []);
@@ -47,6 +49,7 @@ export function InviteForm({ roles, teams }: { roles: Role[]; teams: Team[] }) {
           ? `Invitation created. Dev link: /accept-invitation?token=${token}`
           : `Invitation sent to ${email}.`,
       );
+      toast.success("Invitation sent", email);
       setEmail("");
       setTeamIds([]);
     } catch {

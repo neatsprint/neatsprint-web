@@ -4,6 +4,7 @@ import { Loader2, Save } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 
 export type SettingsValues = {
   timezone: string;
@@ -26,6 +27,7 @@ export function SettingsForm({
   canEdit: boolean;
 }) {
   const [values, setValues] = useState(initial);
+  const toast = useToast();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,9 +55,11 @@ export function SettingsForm({
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         setError(body.detail ?? "Settings could not be saved.");
+        toast.error("Settings not saved", body.detail ?? "Check the highlighted fields.");
         return;
       }
       setMessage("Settings saved.");
+      toast.success("Settings saved");
     } catch {
       setError("Cannot reach the server.");
     } finally {

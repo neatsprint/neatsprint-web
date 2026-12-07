@@ -10,7 +10,14 @@ import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 type Project = { id: string; key: string; name: string };
-type Sprint = { id: string; name: string; state: string };
+type Sprint = {
+  id: string;
+  name: string;
+  state: string;
+  goal: string | null;
+  start_date: string | null;
+  end_date: string | null;
+};
 type Item = {
   id: string;
   key: string;
@@ -21,8 +28,15 @@ type Item = {
   sprint_id: string | null;
 };
 
-export default async function PlanningPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PlanningPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ sprint?: string }>;
+}) {
   const { id } = await params;
+  const { sprint: sprintParam } = await searchParams;
   const profile = await getProfile();
   if (!profile) redirect("/login");
   const token = await getAccessToken();
@@ -43,6 +57,7 @@ export default async function PlanningPage({ params }: { params: Promise<{ id: s
     ? ((await sprintsResponse.json()) as { data: Sprint[] }).data
     : [];
   const sprint =
+    sprints.find((item) => item.id === sprintParam) ??
     sprints.find((item) => item.state === "ACTIVE") ??
     sprints.find((item) => item.state === "PLANNED") ??
     null;
@@ -92,6 +107,12 @@ export default async function PlanningPage({ params }: { params: Promise<{ id: s
           >
             Planning
           </Link>
+          <Link
+            href={`/projects/${id}/settings`}
+            className="rounded-[var(--radius-md)] px-3 py-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+          >
+            Settings
+          </Link>
         </nav>
       </div>
 
@@ -102,6 +123,7 @@ export default async function PlanningPage({ params }: { params: Promise<{ id: s
       <PlanningClient
         projectId={id}
         sprint={sprint}
+        sprints={sprints}
         backlog={available}
         sprintItems={sprintItems}
         canManage={profile.permissions.includes("task:sprint:manage")}
