@@ -15,6 +15,7 @@ export type SettingsValues = {
   retention_days: number;
   aggregation_threshold: number;
   allow_time_without_sprint: boolean;
+  idle_threshold_minutes: number;
 };
 
 export function SettingsForm({
@@ -165,6 +166,22 @@ export function SettingsForm({
           />
           <span className="mt-1 block text-xs font-normal text-[var(--text-tertiary)]">
             0 disables aggregation privacy mode.
+          </span>
+        </label>
+        <label className="text-[13px] font-medium">
+          Idle threshold (minutes)
+          <input
+            type="number"
+            min={1}
+            max={60}
+            className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 font-normal"
+            value={values.idle_threshold_minutes}
+            disabled={!canEdit}
+            onChange={(event) => update("idle_threshold_minutes", Number(event.target.value))}
+          />
+          <span className="mt-1 block text-xs font-normal text-[var(--text-tertiary)]">
+            Inactivity shorter than this counts as work. A longer idle period is logged
+            separately with an “IDLE at” marker.
           </span>
         </label>
       </div>
