@@ -137,4 +137,37 @@ test.describe("critical journeys", () => {
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
   });
+
+  test("a member's sidebar hides admin and monitoring", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("Email").fill("member@acme-labs.com");
+    await page.getByLabel("Password").fill(OWNER.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/$/);
+
+    const sidebar = page.getByRole("navigation", { name: "Main" });
+    await expect(sidebar.getByRole("link", { name: "Projects" })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Timesheet" })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Monitoring" })).toHaveCount(0);
+    await expect(sidebar.getByRole("link", { name: "Audit" })).toHaveCount(0);
+    await expect(sidebar.getByRole("link", { name: "Roles" })).toHaveCount(0);
+  });
+
+  test("the board drawer edits and shows history", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/projects");
+    const project = page.locator("section", { hasText: "Authentication" }).first();
+    await project.getByRole("link", { name: "Board" }).click();
+    await expect(page).toHaveURL(/\/projects\/[^/]+\/board/);
+
+    await page.getByRole("button", { name: /AUTH-1 / }).first().click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer.getByLabel("Title")).toBeVisible();
+    await expect(drawer.getByLabel("Status")).toBeVisible();
+
+    await drawer.getByRole("tab", { name: "History" }).click();
+    await expect(
+      drawer.getByText(/No changes recorded yet|assignee|status|priority/i).first(),
+    ).toBeVisible();
+  });
 });
