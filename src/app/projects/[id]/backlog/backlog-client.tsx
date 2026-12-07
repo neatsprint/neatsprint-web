@@ -512,125 +512,130 @@ export function BacklogClient({
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search key or title"
-          className={cn(CONTROL, "w-64")}
-          aria-label="Search backlog"
-        />
-        <select
-          value={typeFilter}
-          onChange={(event) => setTypeFilter(event.target.value)}
-          className={CONTROL}
-          aria-label="Filter by type"
-        >
-          <option value="">All types</option>
-          {TYPES.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-        <select
-          value={priorityFilter}
-          onChange={(event) => setPriorityFilter(event.target.value)}
-          className={CONTROL}
-          aria-label="Filter by priority"
-        >
-          <option value="">All priorities</option>
-          {PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {priority}
-            </option>
-          ))}
-        </select>
-        <select
-          value={assigneeFilter}
-          onChange={(event) => setAssigneeFilter(event.target.value)}
-          className={CONTROL}
-          aria-label="Filter by assignee"
-        >
-          <option value="">Anyone</option>
-          <option value="__none__">Unassigned</option>
-          {users.map((user) => (
-            <option key={user.id} value={user.id}>
-              {user.full_name}
-            </option>
-          ))}
-        </select>
-        <select
-          value={groupBy}
-          onChange={(event) => setGroupBy(event.target.value as GroupBy)}
-          className={CONTROL}
-          aria-label="Group backlog"
-        >
-          <option value="status">Group: status</option>
-          <option value="priority">Group: priority</option>
-          <option value="sprint">Group: sprint</option>
-          <option value="none">Group: none</option>
-        </select>
-        <select
-          value={selectedView}
-          onChange={(event) => applyView(event.target.value)}
-          className={CONTROL}
-          aria-label="Saved views"
-        >
-          <option value="">Saved views…</option>
-          {views.map((view) => (
-            <option key={view.id} value={view.id}>
-              {view.name}
-            </option>
-          ))}
-        </select>
-        {viewName === null ? (
-          <Button variant="ghost" size="sm" onClick={() => setViewName("")}>
-            Save view
-          </Button>
-        ) : (
-          <span className="flex items-center gap-1">
-            <input
-              autoFocus
-              value={viewName}
-              onChange={(event) => setViewName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  void saveView(viewName);
-                } else if (event.key === "Escape") {
-                  setViewName(null);
-                }
-              }}
-              placeholder="View name"
-              aria-label="View name"
-              className={cn(CONTROL, "w-36")}
-            />
-            <Button
-              size="sm"
-              onClick={() => void saveView(viewName)}
-              disabled={!viewName.trim()}
-            >
-              Save
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search key or title"
+            className={cn(CONTROL, "w-64")}
+            aria-label="Search backlog"
+          />
+          <select
+            value={typeFilter}
+            onChange={(event) => setTypeFilter(event.target.value)}
+            className={CONTROL}
+            aria-label="Filter by type"
+          >
+            <option value="">All types</option>
+            {TYPES.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+          <select
+            value={priorityFilter}
+            onChange={(event) => setPriorityFilter(event.target.value)}
+            className={CONTROL}
+            aria-label="Filter by priority"
+          >
+            <option value="">All priorities</option>
+            {PRIORITIES.map((priority) => (
+              <option key={priority} value={priority}>
+                {priority}
+              </option>
+            ))}
+          </select>
+          <select
+            value={assigneeFilter}
+            onChange={(event) => setAssigneeFilter(event.target.value)}
+            className={CONTROL}
+            aria-label="Filter by assignee"
+          >
+            <option value="">Anyone</option>
+            <option value="__none__">Unassigned</option>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.full_name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={groupBy}
+            onChange={(event) => setGroupBy(event.target.value as GroupBy)}
+            className={CONTROL}
+            aria-label="Group backlog"
+          >
+            <option value="status">Group: status</option>
+            <option value="priority">Group: priority</option>
+            <option value="sprint">Group: sprint</option>
+            <option value="none">Group: none</option>
+          </select>
+          <select
+            value={selectedView}
+            onChange={(event) => applyView(event.target.value)}
+            className={CONTROL}
+            aria-label="Saved views"
+          >
+            <option value="">Saved views…</option>
+            {views.map((view) => (
+              <option key={view.id} value={view.id}>
+                {view.name}
+              </option>
+            ))}
+          </select>
+          {viewName === null ? (
+            <Button variant="ghost" size="sm" onClick={() => setViewName("")}>
+              Save view
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setViewName(null)}>
-              Cancel
+          ) : (
+            <span className="flex items-center gap-1">
+              <input
+                autoFocus
+                value={viewName}
+                onChange={(event) => setViewName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void saveView(viewName);
+                  } else if (event.key === "Escape") {
+                    setViewName(null);
+                  }
+                }}
+                placeholder="View name"
+                aria-label="View name"
+                className={cn(CONTROL, "w-36")}
+              />
+              <Button
+                size="sm"
+                onClick={() => void saveView(viewName)}
+                disabled={!viewName.trim()}
+              >
+                Save
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setViewName(null)}>
+                Cancel
+              </Button>
+            </span>
+          )}
+          {selectedView ? (
+            <Button variant="ghost" size="sm" onClick={() => void deleteView()}>
+              Delete view
             </Button>
+          ) : null}
+        </div>
+
+        <div className="ml-auto flex items-center gap-2">
+          <span className="text-[12px] text-[var(--text-tertiary)]">
+            {visible.length} of {items.length} · {formatPoints(points(visible))} pts
           </span>
-        )}
-        {selectedView ? (
-          <Button variant="ghost" size="sm" onClick={() => void deleteView()}>
-            Delete view
-          </Button>
-        ) : null}
-        {canCreate !== false ? (
-          <Button size="sm" onClick={openCreate}>
-            New item
-          </Button>
-        ) : null}
-        <span className="text-[12px] text-[var(--text-tertiary)]">
-          {visible.length} of {items.length} · {formatPoints(points(visible))} pts
-        </span>
+          {canCreate !== false ? (
+            <Button size="sm" onClick={openCreate}>
+              New item
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {selected.size > 0 ? (
