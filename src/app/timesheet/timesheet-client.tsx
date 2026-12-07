@@ -3,7 +3,7 @@
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -13,7 +13,24 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { useToast } from "@/components/ui/toast";
 import { formatDate, formatWeekday, formatWeekRange, isToday } from "@/lib/dates";
 import { addDays, isoDate } from "@/lib/week";
-import { formatDuration } from "@/lib/utils";
+import { cn, formatDuration } from "@/lib/utils";
+
+export type IdleReviewState = "PENDING" | "APPROVED" | "REJECTED";
+
+/** One idle period as returned by the worklog `IdleSegmentOut` (ADR-025). */
+export type IdleSegment = {
+  id: string;
+  entry_id: string | null;
+  started_at: string;
+  ended_at: string;
+  idle_seconds: number;
+  comment: string | null;
+  note: string | null;
+  resolution: string;
+  review_state: IdleReviewState;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+};
 
 export type TimesheetEntry = {
   id: string;
@@ -25,11 +42,18 @@ export type TimesheetEntry = {
   started_at: string;
   ended_at: string;
   duration_seconds: number;
+  effective_seconds: number;
   idle_seconds: number;
   idle_note: string | null;
+  idle_segments: IdleSegment[];
   source: string;
   comment: string | null;
   client_id: string;
+};
+
+export type TimesheetUser = {
+  id: string;
+  name: string;
 };
 
 export type SheetItem = {
@@ -63,6 +87,84 @@ function localTime(iso: string): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+const REVIEW_LABELS: Record<IdleReviewState, string> = {
+  PENDING: "Pending",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+};
+
+const REVIEW_CLASSES: Record<IdleReviewState, string> = {
+  PENDING: "bg-[var(--priority-high)] text-[var(--priority-high-fg)]",
+  APPROVED: "bg-[var(--status-done)] text-[var(--status-done-fg)]",
+  REJECTED: "bg-[var(--status-blocked)] text-[var(--status-blocked-fg)]",
+};
+
+/** Debounced, owner-only idle note (ADR-025 §8.3); totals do not change, so no refresh. */
+function IdleNoteEditor({ segment }: { segment: IdleSegment }) {
+  const toast = useToast();
+  const [value, setValue] = useState(segment.note ?? "");
+  const [saving, setSaving] = useState(false);
+  const lastSaved = useRef(segment.note ?? "");
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setValue(segment.note ?? "");
+    lastSaved.current = segment.note ?? "";
+  }, [segment.note]);
+
+  useEffect(
+    () => () => {
+      if (pending.current) clearTimeout(pending.current);
+    },
+    [],
+  );
+
+  async function save(next: string) {
+    if (next === lastSaved.current) return;
+    setSaving(true);
+    const response = await fetch(`/api/session/work/idle/${segment.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note: next.trim() || null }),
+    }).catch(() => null);
+    setSaving(false);
+    if (!response?.ok) {
+      toast.error("Note not saved", "Check your connection and try again.");
+      return;
+    }
+    lastSaved.current = next;
+  }
+
+  function change(next: string) {
+    setValue(next);
+    if (pending.current) clearTimeout(pending.current);
+    pending.current = setTimeout(() => void save(next), 700);
+  }
+
+  function flush() {
+    if (pending.current) clearTimeout(pending.current);
+    void save(value);
+  }
+
+  return (
+    <label className="mt-1 flex items-center gap-1.5">
+      <span className="sr-only">Idle note</span>
+      <input
+        value={value}
+        onChange={(event) => change(event.target.value)}
+        onBlur={flush}
+        placeholder="Add a note"
+        maxLength={500}
+        disabled={saving}
+        className="h-7 w-full rounded-[var(--radius-sm)] border bg-[var(--bg-surface)] px-2 text-[11px]"
+      />
+      {saving ? (
+        <span className="shrink-0 text-[10px] text-[var(--text-tertiary)]">Saving…</span>
+      ) : null}
+    </label>
+  );
+}
+
 export function TimesheetClient({
   weekStart,
   days,
@@ -70,6 +172,11 @@ export function TimesheetClient({
   items,
   sprints,
   allowWithoutSprint,
+  currentUserId,
+  canSelectUser,
+  canReviewIdle,
+  users,
+  selectedUserId,
   canWrite,
   canExport,
 }: {
@@ -79,6 +186,11 @@ export function TimesheetClient({
   items: SheetItem[];
   sprints: SheetSprint[];
   allowWithoutSprint: boolean;
+  currentUserId: string;
+  canSelectUser: boolean;
+  canReviewIdle: boolean;
+  users: TimesheetUser[];
+  selectedUserId: string;
   canWrite: boolean;
   canExport: boolean;
 }) {
@@ -97,6 +209,7 @@ export function TimesheetClient({
   const [exporting, setExporting] = useState(false);
   const [confirmEntry, setConfirmEntry] = useState<TimesheetEntry | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [reviewing, setReviewing] = useState<string | null>(null);
   // Entry times are formatted in the viewer's timezone, which the server cannot know.
   // Render them only after mount so the first client render matches the server HTML.
   const [mounted, setMounted] = useState(false);
@@ -111,11 +224,40 @@ export function TimesheetClient({
     [items, sprintId],
   );
   const total = entries.reduce((sum, entry) => sum + entry.duration_seconds, 0);
+  const totalEffective = entries.reduce((sum, entry) => sum + entry.effective_seconds, 0);
+  const hasIdle = entries.some((entry) => entry.idle_segments.length > 0);
   const start = new Date(`${weekStart}T00:00:00Z`);
   const end = isoDate(addDays(start, 6));
   const previousWeek = isoDate(addDays(start, -7));
   const nextWeek = isoDate(addDays(start, 7));
   const noSprintAvailable = !allowWithoutSprint && sprints.length === 0;
+
+  async function review(segment: IdleSegment, state: IdleReviewState) {
+    setReviewing(segment.id);
+    const response = await fetch(`/api/session/work/idle/${segment.id}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state }),
+    }).catch(() => null);
+    setReviewing(null);
+    if (!response?.ok) {
+      const payload = response
+        ? ((await response.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      toast.error(
+        "Idle review not saved",
+        payload.detail ?? "Check your connection and try again.",
+      );
+      return;
+    }
+    toast.success(state === "PENDING" ? "Reset to pending" : `Idle ${state.toLowerCase()}`);
+    router.refresh();
+  }
+
+  function selectUser(next: string) {
+    const query = next === currentUserId ? "" : `&user=${next}`;
+    router.push(`/timesheet?week=${weekStart}${query}`);
+  }
 
   function openCreate() {
     const defaultSprint = allowWithoutSprint ? "" : (sprints[0]?.id ?? "");
@@ -237,19 +379,23 @@ export function TimesheetClient({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-[13px]">
           <Link
-            href={`/timesheet?week=${previousWeek}`}
+            href={`/timesheet?week=${previousWeek}${selectedUserId === currentUserId ? "" : `&user=${selectedUserId}`}`}
             className="rounded-[var(--radius-md)] border px-3 py-1.5 hover:bg-[var(--bg-subtle)]"
           >
             ← Previous
           </Link>
           <Link
-            href="/timesheet"
+            href={
+              selectedUserId === currentUserId
+                ? "/timesheet"
+                : `/timesheet?user=${selectedUserId}`
+            }
             className="rounded-[var(--radius-md)] px-3 py-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
           >
             This week
           </Link>
           <Link
-            href={`/timesheet?week=${nextWeek}`}
+            href={`/timesheet?week=${nextWeek}${selectedUserId === currentUserId ? "" : `&user=${selectedUserId}`}`}
             className="rounded-[var(--radius-md)] border px-3 py-1.5 hover:bg-[var(--bg-subtle)]"
           >
             Next →
@@ -257,10 +403,28 @@ export function TimesheetClient({
           <span className="ml-2 text-[var(--text-secondary)]">
             {formatWeekRange(weekStart, end)}
           </span>
+          {canSelectUser ? (
+            <label className="ml-2 flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
+              <span>Person</span>
+              <select
+                value={selectedUserId}
+                onChange={(event) => selectUser(event.target.value)}
+                className="h-8 rounded-[var(--radius-md)] border bg-[var(--bg-surface)] px-2 text-[12px]"
+              >
+                {users.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[13px] text-[var(--text-secondary)]">
-            {formatDuration(total)} · {entries.length} entries
+            {formatDuration(total)} tracked
+            {hasIdle ? ` · ${formatDuration(totalEffective)} effective` : ""} ·{" "}
+            {entries.length} entries
           </span>
           {canExport ? (
             <Button
@@ -305,6 +469,19 @@ export function TimesheetClient({
               (sum, entry) => sum + entry.duration_seconds,
               0,
             );
+            const dayEffective = dayEntries.reduce(
+              (sum, entry) => sum + entry.effective_seconds,
+              0,
+            );
+            const dayPendingIdle = dayEntries.reduce(
+              (sum, entry) =>
+                sum +
+                entry.idle_segments
+                  .filter((segment) => segment.review_state === "PENDING")
+                  .reduce((inner, segment) => inner + segment.idle_seconds, 0),
+              0,
+            );
+            const dayHasIdle = dayEntries.some((entry) => entry.idle_segments.length > 0);
             return (
               <section
                 key={day}
@@ -319,13 +496,18 @@ export function TimesheetClient({
                       </span>
                     ) : null}
                   </h2>
-                  <span className="text-[11px] text-[var(--text-tertiary)]">
-                    {mounted ? formatDuration(dayTotal) : null}
+                  <span className="text-right text-[11px] text-[var(--text-tertiary)]">
+                    {mounted
+                      ? `${formatDuration(dayTotal)} tracked${
+                          dayHasIdle ? ` · ${formatDuration(dayEffective)} effective` : ""
+                        }${dayPendingIdle > 0 ? ` (${formatDuration(dayPendingIdle)} pending)` : ""}`
+                      : null}
                   </span>
                 </header>
                 <div className="space-y-2">
                   {dayEntries.map((entry) => {
                     const item = entry.item_id ? itemMap.get(entry.item_id) : undefined;
+                    const owner = entry.user_id === currentUserId;
                     return (
                       <article
                         key={entry.id}
@@ -341,14 +523,74 @@ export function TimesheetClient({
                           {localTime(entry.started_at)}–{localTime(entry.ended_at)} ·{" "}
                           {formatDuration(entry.duration_seconds)}
                         </p>
-                        {entry.idle_seconds > 0 ? (
-                          <p
-                            className="mt-1 text-[11px] text-[var(--warning-500)]"
-                            title={entry.idle_note ?? undefined}
-                          >
-                            {formatDuration(entry.idle_seconds)} idle
-                            {entry.idle_note ? ` · ${entry.idle_note}` : ""}
-                          </p>
+                        {entry.idle_segments.length > 0 ? (
+                          <div className="mt-1.5 space-y-1.5">
+                            {entry.idle_segments.map((segment) => {
+                              const busy = reviewing === segment.id;
+                              return (
+                                <div
+                                  key={segment.id}
+                                  className="rounded-[var(--radius-sm)] border border-dashed bg-[var(--bg-surface)] p-1.5"
+                                >
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                    <span className="text-[var(--warning-500)]">
+                                      {formatDuration(segment.idle_seconds)} idle ·{" "}
+                                      {segment.comment ?? `IDLE at ${localTime(segment.started_at)}`}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        "inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                                        REVIEW_CLASSES[segment.review_state],
+                                      )}
+                                    >
+                                      {REVIEW_LABELS[segment.review_state]}
+                                    </span>
+                                  </div>
+                                  {owner ? (
+                                    <IdleNoteEditor segment={segment} />
+                                  ) : segment.note ? (
+                                    <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                                      {segment.note}
+                                    </p>
+                                  ) : null}
+                                  {canReviewIdle && !owner ? (
+                                    <div className="mt-1 flex flex-wrap gap-1.5">
+                                      {segment.review_state !== "APPROVED" ? (
+                                        <Button
+                                          variant="secondary"
+                                          size="sm"
+                                          disabled={busy}
+                                          onClick={() => void review(segment, "APPROVED")}
+                                        >
+                                          Approve
+                                        </Button>
+                                      ) : null}
+                                      {segment.review_state !== "REJECTED" ? (
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          disabled={busy}
+                                          onClick={() => void review(segment, "REJECTED")}
+                                        >
+                                          Reject
+                                        </Button>
+                                      ) : null}
+                                      {segment.review_state !== "PENDING" ? (
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          disabled={busy}
+                                          onClick={() => void review(segment, "PENDING")}
+                                        >
+                                          Reset pending
+                                        </Button>
+                                      ) : null}
+                                    </div>
+                                  ) : null}
+                                </div>
+                              );
+                            })}
+                          </div>
                         ) : null}
                         {entry.comment ? (
                           <p className="mt-1 line-clamp-2 text-[11px] text-[var(--text-tertiary)]">
