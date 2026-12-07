@@ -534,8 +534,8 @@ export function TimesheetClient({
                                 >
                                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                                     <span className="text-[var(--warning-500)]">
-                                      {formatDuration(segment.idle_seconds)} idle ·{" "}
-                                      {segment.comment ?? `IDLE at ${localTime(segment.started_at)}`}
+                                      {formatDuration(segment.idle_seconds)} idle · IDLE at{" "}
+                                      {localTime(segment.started_at)}
                                     </span>
                                     <span
                                       className={cn(
