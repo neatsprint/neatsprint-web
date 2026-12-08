@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, Pencil, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -55,6 +55,11 @@ export function PlanningClient({
   const [endDate, setEndDate] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmComplete, setConfirmComplete] = useState(false);
+  const [editingSprint, setEditingSprint] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editGoal, setEditGoal] = useState("");
+  const [editStart, setEditStart] = useState("");
+  const [editEnd, setEditEnd] = useState("");
 
   async function call(key: string, url: string, init: RequestInit, message?: string) {
     setPending(key);
@@ -177,6 +182,46 @@ export function PlanningClient({
     );
   }
 
+  const currentSprint = sprint;
+
+  function openSprintEditor() {
+    setEditName(currentSprint.name);
+    setEditGoal(currentSprint.goal ?? "");
+    setEditStart(currentSprint.start_date ?? "");
+    setEditEnd(currentSprint.end_date ?? "");
+    setFormError(null);
+    setEditingSprint(true);
+  }
+
+  async function saveSprint(event: React.FormEvent) {
+    event.preventDefault();
+    setFormError(null);
+    if (!editName.trim()) {
+      setFormError("Give the sprint a name.");
+      return;
+    }
+    if (editStart && editEnd && editEnd < editStart) {
+      setFormError("The end date must be on or after the start date.");
+      return;
+    }
+    const ok = await call(
+      "edit-sprint",
+      `/api/session/sprints/${currentSprint.id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editName.trim(),
+          goal: editGoal.trim() || null,
+          start_date: editStart || null,
+          end_date: editEnd || null,
+        }),
+      },
+      "Sprint updated",
+    );
+    if (ok) setEditingSprint(false);
+  }
+
   const committed = sprintItems.reduce((sum, item) => sum + (item.estimate_points ?? 0), 0);
 
   return (
@@ -226,6 +271,12 @@ export function PlanningClient({
             ) : null}
           </div>
           <div className="flex gap-2">
+            {canManage ? (
+              <Button variant="secondary" onClick={openSprintEditor}>
+                <Pencil size={16} />
+                Edit sprint
+              </Button>
+            ) : null}
             {sprint.state === "PLANNED" && canManage ? (
               <Button
                 onClick={() =>
@@ -263,6 +314,73 @@ export function PlanningClient({
           </div>
         </div>
       </div>
+
+      {editingSprint ? (
+        <form
+          onSubmit={saveSprint}
+          className="mb-4 rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4"
+        >
+          <h3 className="text-[13px] font-semibold">Edit sprint</h3>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="block text-[12px] font-medium text-[var(--text-secondary)] sm:col-span-2">
+              Sprint name
+              <input
+                value={editName}
+                onChange={(event) => setEditName(event.target.value)}
+                className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 text-[13px]"
+              />
+            </label>
+            <label className="block text-[12px] font-medium text-[var(--text-secondary)] sm:col-span-2">
+              Goal
+              <textarea
+                value={editGoal}
+                onChange={(event) => setEditGoal(event.target.value)}
+                rows={2}
+                maxLength={2000}
+                className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-[13px]"
+              />
+            </label>
+            <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
+              Start date
+              <input
+                type="date"
+                value={editStart}
+                onChange={(event) => setEditStart(event.target.value)}
+                className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 text-[13px]"
+              />
+            </label>
+            <label className="block text-[12px] font-medium text-[var(--text-secondary)]">
+              End date
+              <input
+                type="date"
+                value={editEnd}
+                onChange={(event) => setEditEnd(event.target.value)}
+                className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 text-[13px]"
+              />
+            </label>
+          </div>
+          {formError ? (
+            <p role="alert" className="mt-2 text-[13px] text-[var(--danger-600)]">
+              {formError}
+            </p>
+          ) : null}
+          <div className="mt-3 flex gap-2">
+            <Button type="submit" disabled={pending === "edit-sprint"}>
+              {pending === "edit-sprint" ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : null}
+              Save changes
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setEditingSprint(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)]">

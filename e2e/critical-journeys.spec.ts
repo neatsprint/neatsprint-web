@@ -305,4 +305,37 @@ test.describe("critical journeys", () => {
       }
     }
   });
+
+  test("the board drawer edits and deletes a comment", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/projects");
+    const project = page.locator("section", { hasText: "Authentication" }).first();
+    await project.getByRole("link", { name: "Board" }).click();
+    await expect(page).toHaveURL(/\/projects\/[^/]+\/board/);
+
+    await page.getByRole("button", { name: /AUTH-1 / }).first().click();
+    const drawer = page.getByRole("dialog");
+    await drawer.getByRole("tab", { name: "Comments" }).click();
+
+    const text = `E2E comment ${Date.now()}`;
+    await drawer.getByPlaceholder("Add a comment").fill(text);
+    await drawer.getByRole("button", { name: "Post" }).click();
+    const comment = drawer.getByText(text, { exact: true }).locator("..");
+    await expect(comment).toBeVisible();
+
+    await comment.getByRole("button", { name: "Edit" }).click();
+    const edited = `${text} edited`;
+    await drawer.locator("textarea").fill(edited);
+    await drawer.getByRole("button", { name: "Save" }).click();
+    await expect(drawer.getByText(edited, { exact: true })).toBeVisible();
+    await expect(drawer.getByText(/· edited/).first()).toBeVisible();
+
+    const updated = drawer.getByText(edited, { exact: true }).locator("..");
+    await updated.getByRole("button", { name: "Delete" }).click();
+    await page
+      .getByRole("dialog", { name: /Delete this comment/ })
+      .getByRole("button", { name: "Delete comment" })
+      .click();
+    await expect(drawer.getByText(edited, { exact: true })).toHaveCount(0);
+  });
 });

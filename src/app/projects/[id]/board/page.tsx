@@ -101,6 +101,8 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
         canEdit={profile.permissions.includes("task:item:edit")}
         canTransition={profile.permissions.includes("task:item:transition")}
         canComment={profile.permissions.includes("task:item:comment")}
+        currentUserId={profile.id}
+        canModerate={profile.permissions.includes("task:item:moderate")}
       />
     </AppShell>
   );

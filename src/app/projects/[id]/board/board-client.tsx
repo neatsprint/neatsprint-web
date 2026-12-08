@@ -34,6 +34,8 @@ export function BoardClient({
   canEdit,
   canTransition,
   canComment,
+  currentUserId,
+  canModerate,
 }: {
   initialColumns: Column[];
   users: User[];
@@ -41,6 +43,8 @@ export function BoardClient({
   canEdit: boolean;
   canTransition: boolean;
   canComment: boolean;
+  currentUserId: string;
+  canModerate: boolean;
 }) {
   const toast = useToast();
   const [columns, setColumns] = useState(initialColumns);
@@ -189,6 +193,8 @@ export function BoardClient({
           canEdit={canEdit}
           canTransition={canTransition}
           canComment={canComment}
+          currentUserId={currentUserId}
+          canModerate={canModerate}
           onClose={() => setSelected(null)}
           onItemChange={applyItemChange}
           onTransition={(status) => void move(selected.id, status)}

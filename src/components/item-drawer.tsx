@@ -1,9 +1,10 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import {
@@ -33,7 +34,14 @@ export type DrawerItem = {
 
 type User = { id: string; full_name: string };
 type Sprint = { id: string; name: string; state: string };
-type Comment = { id: string; author_id: string; body: string; created_at: string };
+type Comment = {
+  id: string;
+  item_id?: string;
+  author_id: string;
+  body: string;
+  created_at: string;
+  edited_at: string | null;
+};
 type Attachment = { id: string; file_name: string; content_type: string; size_bytes: number };
 type HistoryRow = {
   id: string;
@@ -81,6 +89,8 @@ export function ItemDrawer({
   canEdit,
   canTransition,
   canComment,
+  currentUserId,
+  canModerate,
   onClose,
   onItemChange,
   onTransition,
@@ -91,6 +101,8 @@ export function ItemDrawer({
   canEdit: boolean;
   canTransition: boolean;
   canComment: boolean;
+  currentUserId: string;
+  canModerate: boolean;
   onClose: () => void;
   onItemChange: (patch: Partial<DrawerItem>) => void;
   onTransition: (status: string) => void;
@@ -108,6 +120,9 @@ export function ItemDrawer({
   const [pending, setPending] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingBody, setEditingBody] = useState("");
+  const [deleting, setDeleting] = useState<Comment | null>(null);
 
   const userMap = new Map(users.map((user) => [user.id, user.full_name]));
 
@@ -215,6 +230,52 @@ export function ItemDrawer({
       setError(payload.detail ?? "The comment could not be posted.");
     }
     setPending(false);
+  }
+
+  async function saveComment(comment: Comment) {
+    if (!editingBody.trim()) return;
+    setPending(true);
+    setError(null);
+    const response = await fetch(
+      `/api/session/items/${item.id}/comments/${comment.id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: editingBody.trim() }),
+      },
+    ).catch(() => null);
+    setPending(false);
+    if (!response?.ok) {
+      const payload = response
+        ? ((await response.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      setError(payload.detail ?? "The comment could not be saved.");
+      return;
+    }
+    setEditingId(null);
+    setEditingBody("");
+    await loadComments();
+    toast.success("Comment updated");
+  }
+
+  async function removeComment(comment: Comment) {
+    setPending(true);
+    setError(null);
+    const response = await fetch(
+      `/api/session/items/${item.id}/comments/${comment.id}`,
+      { method: "DELETE" },
+    ).catch(() => null);
+    setPending(false);
+    setDeleting(null);
+    if (!response?.ok) {
+      const payload = response
+        ? ((await response.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      setError(payload.detail ?? "The comment could not be deleted.");
+      return;
+    }
+    await loadComments();
+    toast.success("Comment deleted");
   }
 
   async function uploadAttachment(file: File) {
@@ -492,15 +553,83 @@ export function ItemDrawer({
         {tab === "comments" ? (
           <div>
             <ul className="space-y-2">
-              {comments?.map((comment) => (
-                <li key={comment.id} className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-3">
-                  <p className="text-[12px] text-[var(--text-tertiary)]">
-                    {userMap.get(comment.author_id) ?? "Team member"} ·{" "}
-                    {formatDateTime(comment.created_at)}
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap text-[13px]">{comment.body}</p>
-                </li>
-              ))}
+              {comments?.map((comment) => {
+                const canManage =
+                  comment.author_id === currentUserId || canModerate;
+                const editing = editingId === comment.id;
+                return (
+                  <li
+                    key={comment.id}
+                    className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[12px] text-[var(--text-tertiary)]">
+                        {userMap.get(comment.author_id) ?? "Team member"} ·{" "}
+                        {formatDateTime(comment.created_at)}
+                        {comment.edited_at ? " · edited" : ""}
+                      </p>
+                      {canManage && !editing ? (
+                        <span className="flex shrink-0 gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setEditingId(comment.id);
+                              setEditingBody(comment.body);
+                              setError(null);
+                            }}
+                          >
+                            <Pencil size={12} />
+                            Edit
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleting(comment)}
+                          >
+                            <Trash2 size={12} />
+                            Delete
+                          </Button>
+                        </span>
+                      ) : null}
+                    </div>
+                    {editing ? (
+                      <div className="mt-2">
+                        <textarea
+                          value={editingBody}
+                          onChange={(event) => setEditingBody(event.target.value)}
+                          rows={3}
+                          className="w-full rounded-[var(--radius-md)] border px-3 py-2 text-[13px]"
+                        />
+                        <div className="mt-2 flex gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => void saveComment(comment)}
+                            disabled={pending || !editingBody.trim()}
+                          >
+                            Save
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setEditingId(null);
+                              setEditingBody("");
+                            }}
+                            disabled={pending}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-1 whitespace-pre-wrap text-[13px]">
+                        {comment.body}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
               {comments && comments.length === 0 ? (
                 <li className="text-[13px] text-[var(--text-tertiary)]">No comments yet.</li>
               ) : null}
@@ -626,6 +755,16 @@ export function ItemDrawer({
           </div>
         ) : null}
       </div>
+      {deleting ? (
+        <ConfirmDialog
+          title="Delete this comment?"
+          body="The comment will be hidden from the drawer. This cannot be undone."
+          confirmLabel="Delete comment"
+          pending={pending}
+          onConfirm={() => void removeComment(deleting)}
+          onCancel={() => setDeleting(null)}
+        />
+      ) : null}
     </Drawer>
   );
 }
