@@ -101,19 +101,21 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="hidden flex-col justify-between bg-[var(--bg-inverse)] p-10 text-[var(--text-inverse)] lg:flex">
-        <div>
+        <div className="flex items-center gap-4">
           <Image
             src="/brand/neatsprint-logo.png"
-            alt="NeatSprint"
+            alt=""
             width={640}
             height={640}
             priority
-            className="h-auto w-[220px] rounded-[var(--radius-lg)]"
+            className="size-[88px] shrink-0 rounded-[var(--radius-lg)]"
           />
-          <p className="mt-5 text-2xl font-semibold tracking-tight">NeatSprint</p>
-          <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[var(--text-tertiary)]">
-            AI-powered enterprise agile
-          </p>
+          <div>
+            <p className="text-[46px] font-semibold leading-[1.05] tracking-tight">NeatSprint</p>
+            <p className="mt-2 text-[11px] uppercase tracking-[0.18em] text-[var(--text-tertiary)]">
+              AI-powered enterprise agile
+            </p>
+          </div>
         </div>
         <div className="max-w-md">
           <p className="text-3xl font-semibold leading-tight">
