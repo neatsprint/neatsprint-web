@@ -14,6 +14,8 @@ export default async function ChatPage() {
   if (!profile) redirect("/login");
   const token = await getAccessToken();
   const canManage = profile.permissions.includes("chat:channel:manage");
+  const canSend = profile.permissions.includes("chat:message:send");
+  const canModerate = profile.permissions.includes("chat:message:moderate");
 
   const [channelsResponse, usersResponse, teamsResponse] = await Promise.all([
     gatewayFetch("/chat/channels", {}, token),
@@ -45,6 +47,8 @@ export default async function ChatPage() {
         users={users}
         teams={teams}
         canManage={canManage}
+        canSend={canSend}
+        canModerate={canModerate}
         currentUserId={profile.id}
       />
     </AppShell>

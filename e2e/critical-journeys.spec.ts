@@ -505,4 +505,53 @@ test.describe("critical journeys", () => {
       await memberContext.close();
     }
   });
+
+  test("a member reports a message and a moderator deletes it", async ({ page, browser }) => {
+    await signIn(page);
+    await page.goto("/chat");
+    const channel = `e2e-mod-${Date.now()}`;
+    await page.getByLabel("New channel").fill(channel);
+    await page.getByLabel("Team").selectOption({ label: "Backend Squad" });
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(page.getByRole("heading", { name: new RegExp(channel) })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const target = `report target ${Date.now()}`;
+    await page.getByPlaceholder("Write a message").fill(target);
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByText(target, { exact: true })).toBeVisible();
+
+    const memberContext = await browser.newContext();
+    const memberPage = await memberContext.newPage();
+    try {
+      await signIn(memberPage, MEMBER);
+      await memberPage.goto("/chat");
+      await memberPage.getByRole("button", { name: new RegExp(channel) }).click();
+      await expect(memberPage.getByText(target, { exact: true })).toBeVisible({
+        timeout: 15_000,
+      });
+
+      const message = memberPage.locator("article", { hasText: target }).first();
+      await message.getByRole("button", { name: "Report" }).click();
+      const reportDrawer = memberPage.getByRole("dialog", { name: "Report a message" });
+      await reportDrawer.getByLabel("Reason").selectOption("ABUSE");
+      await reportDrawer.getByLabel("Details (optional)").fill("Please remove this");
+      await reportDrawer.getByRole("button", { name: "Send report" }).click();
+      await expect(reportDrawer).toHaveCount(0);
+
+      await page.getByRole("button", { name: /Reports/ }).click();
+      const queue = page.getByRole("dialog", { name: "Report queue" });
+      await expect(queue.getByText("Please remove this")).toBeVisible({ timeout: 15_000 });
+      await queue.getByRole("button", { name: "Delete message" }).click();
+      await expect(queue.getByText("No open reports. The workspace is tidy.")).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(memberPage.getByText("Message deleted").first()).toBeVisible({
+        timeout: 15_000,
+      });
+    } finally {
+      await memberContext.close();
+    }
+  });
 });

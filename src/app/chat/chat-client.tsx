@@ -1,9 +1,10 @@
 "use client";
 
-import { Hash, Loader2, Plus, Send, Wifi, WifiOff } from "lucide-react";
+import { Flag, Hash, Loader2, Plus, Send, ShieldAlert, Wifi, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Drawer } from "@/components/ui/drawer";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTime } from "@/lib/dates";
@@ -44,6 +45,26 @@ type ServerEvent = {
   user_ids?: string[];
 };
 
+type Report = {
+  id: string;
+  channel_id: string;
+  channel_name: string | null;
+  message_id: string;
+  message: ChatMessage | null;
+  reporter_id: string;
+  reason: string;
+  detail: string | null;
+  status: string;
+  created_at: string;
+};
+
+const REPORT_REASONS = [
+  ["SPAM", "Spam"],
+  ["ABUSE", "Harassment or abuse"],
+  ["OFF_TOPIC", "Off topic"],
+  ["OTHER", "Something else"],
+] as const;
+
 function wsUrl(): string {
   const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
   return `${base.replace(/^http/, "ws")}/chat/ws`;
@@ -54,12 +75,16 @@ export function ChatClient({
   users,
   teams,
   canManage,
+  canSend,
+  canModerate,
   currentUserId,
 }: {
   initialChannels: ChatChannel[];
   users: User[];
   teams: Team[];
   canManage: boolean;
+  canSend: boolean;
+  canModerate: boolean;
   currentUserId: string;
 }) {
   const toast = useToast();
@@ -76,6 +101,15 @@ export function ChatClient({
   const [creating, setCreating] = useState(false);
   const [newChannel, setNewChannel] = useState("");
   const [newTeam, setNewTeam] = useState(teams[0]?.id ?? "");
+  const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
+  const [reportReason, setReportReason] = useState("SPAM");
+  const [reportDetail, setReportDetail] = useState("");
+  const [reportPending, setReportPending] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportsOpen, setReportsOpen] = useState(false);
+  const [reports, setReports] = useState<Report[] | null>(null);
+  const [openReports, setOpenReports] = useState(0);
+  const [resolving, setResolving] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const selectedRef = useRef<string | null>(selectedId);
@@ -312,6 +346,83 @@ export function ChatClient({
     void openChannel(payload.data.id);
   }
 
+  const refreshReportCount = useCallback(async () => {
+    const response = await fetch("/api/session/chat/reports/count").catch(() => null);
+    if (!response?.ok) return;
+    const payload = (await response.json()) as { data: { open: number } };
+    setOpenReports(payload.data.open);
+  }, []);
+
+  useEffect(() => {
+    if (canModerate) void refreshReportCount();
+  }, [canModerate, refreshReportCount]);
+
+  async function openReportQueue() {
+    setReportsOpen(true);
+    setReports(null);
+    const response = await fetch("/api/session/chat/reports?status=OPEN").catch(() => null);
+    if (!response?.ok) {
+      setReports([]);
+      return;
+    }
+    const payload = (await response.json()) as { data: Report[] };
+    setReports(payload.data);
+  }
+
+  async function submitReport(event: React.FormEvent) {
+    event.preventDefault();
+    if (!reportTarget) return;
+    setReportPending(true);
+    setReportError(null);
+    const response = await fetch(`/api/session/chat/messages/${reportTarget.id}/report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reason: reportReason,
+        detail: reportDetail.trim() || null,
+      }),
+    }).catch(() => null);
+    setReportPending(false);
+    if (!response?.ok) {
+      const payload = response
+        ? ((await response.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      setReportError(payload.detail ?? "The report could not be sent.");
+      return;
+    }
+    toast.success("Report sent", "A moderator will review it.");
+    setReportTarget(null);
+    setReportDetail("");
+    setReportReason("SPAM");
+    if (canModerate) void refreshReportCount();
+  }
+
+  async function resolveReport(report: Report, action: "DELETE_MESSAGE" | "DISMISS") {
+    setResolving(report.id);
+    const response = await fetch(`/api/session/chat/reports/${report.id}/resolve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    }).catch(() => null);
+    setResolving(null);
+    if (!response?.ok) {
+      toast.error("Report not resolved", "Try again or check your permissions.");
+      return;
+    }
+    setReports((current) => current?.filter((row) => row.id !== report.id) ?? current);
+    setOpenReports((current) => Math.max(0, current - 1));
+    if (action === "DELETE_MESSAGE") {
+      setMessages((current) =>
+        current?.map((row) =>
+          row.id === report.message_id ? { ...row, deleted: true, body: null } : row,
+        ) ?? current,
+      );
+      toast.success("Message deleted");
+    } else {
+      toast.success("Report dismissed");
+    }
+  }
+
   return (
     <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
       <aside className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)]">
@@ -395,15 +506,23 @@ export function ChatClient({
       </aside>
 
       <section className="flex min-h-[560px] flex-col rounded-[var(--radius-lg)] border bg-[var(--bg-surface)]">
-        <header className="border-b px-4 py-3">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
-            <Hash size={16} />
-            {selected?.name ?? "Select a channel"}
-          </h2>
-          {selected?.description ? (
-            <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-              {selected.description}
-            </p>
+        <header className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+              <Hash size={16} />
+              {selected?.name ?? "Select a channel"}
+            </h2>
+            {selected?.description ? (
+              <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
+                {selected.description}
+              </p>
+            ) : null}
+          </div>
+          {canModerate ? (
+            <Button variant="secondary" size="sm" onClick={() => void openReportQueue()}>
+              <ShieldAlert size={14} />
+              Reports{openReports > 0 ? ` (${openReports})` : ""}
+            </Button>
           ) : null}
         </header>
 
@@ -449,6 +568,21 @@ export function ChatClient({
                 ) : (
                   <p className="mt-1 whitespace-pre-wrap text-[13px]">{message.body}</p>
                 )}
+                {!message.deleted && message.author_id !== currentUserId ? (
+                  <div className="mt-1 text-right">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setReportTarget(message);
+                        setReportError(null);
+                      }}
+                    >
+                      <Flag size={12} />
+                      Report
+                    </Button>
+                  </div>
+                ) : null}
               </article>
             ))
           )}
@@ -469,17 +603,158 @@ export function ChatClient({
                 setBody(event.target.value);
                 notifyTyping();
               }}
-              placeholder={selectedId ? "Write a message" : "Select a channel first"}
-              disabled={!selectedId || pending}
+              placeholder={
+                !selectedId
+                  ? "Select a channel first"
+                  : canSend
+                    ? "Write a message"
+                    : "You can read this channel but not post"
+              }
+              disabled={!selectedId || pending || !canSend}
               className="h-10 flex-1 rounded-[var(--radius-md)] border px-3 text-[13px]"
             />
-            <Button type="submit" disabled={!selectedId || pending || !body.trim()}>
+            <Button
+              type="submit"
+              disabled={!selectedId || pending || !body.trim() || !canSend}
+            >
               {pending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
               Send
             </Button>
           </form>
         </div>
       </section>
+
+      {reportTarget ? (
+        <Drawer
+          title="Report a message"
+          subtitle={userMap.get(reportTarget.author_id) ?? "Team member"}
+          onClose={() => {
+            if (!reportPending) setReportTarget(null);
+          }}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setReportTarget(null)}
+                disabled={reportPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={(event) => void submitReport(event)}
+                disabled={reportPending}
+              >
+                {reportPending ? <Loader2 size={16} className="animate-spin" /> : null}
+                Send report
+              </Button>
+            </div>
+          }
+        >
+          <p className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-3 text-[13px]">
+            {reportTarget.body}
+          </p>
+          {reportError ? (
+            <p role="alert" className="mt-3 text-[13px] text-[var(--danger-600)]">
+              {reportError}
+            </p>
+          ) : null}
+          <label className="mt-4 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Reason
+            <select
+              value={reportReason}
+              onChange={(event) => setReportReason(event.target.value)}
+              className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 text-[13px]"
+            >
+              {REPORT_REASONS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="mt-3 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Details (optional)
+            <textarea
+              value={reportDetail}
+              onChange={(event) => setReportDetail(event.target.value)}
+              rows={3}
+              maxLength={1000}
+              className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-[13px]"
+            />
+          </label>
+          <p className="mt-3 text-[12px] text-[var(--text-tertiary)]">
+            Moderators see your name with the report. The author is not notified automatically.
+          </p>
+        </Drawer>
+      ) : null}
+
+      {reportsOpen ? (
+        <Drawer
+          title="Report queue"
+          subtitle="Open reports in this workspace"
+          onClose={() => setReportsOpen(false)}
+          footer={
+            <div className="flex justify-end">
+              <Button variant="secondary" size="sm" onClick={() => setReportsOpen(false)}>
+                Close
+              </Button>
+            </div>
+          }
+        >
+          {reports === null ? (
+            <p className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+              <Loader2 size={14} className="animate-spin" />
+              Loading reports…
+            </p>
+          ) : reports.length === 0 ? (
+            <p className="text-[13px] text-[var(--text-secondary)]">
+              No open reports. The workspace is tidy.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {reports.map((report) => (
+                <li key={report.id} className="rounded-[var(--radius-md)] border p-3 text-[13px]">
+                  <p className="text-[11px] text-[var(--text-tertiary)]">
+                    #{report.channel_name ?? "channel"} ·{" "}
+                    {userMap.get(report.reporter_id) ?? "Team member"} ·{" "}
+                    {formatDateTime(report.created_at)}
+                  </p>
+                  <p className="mt-1 font-medium">{report.reason.replace("_", " ")}</p>
+                  {report.detail ? <p className="mt-1">{report.detail}</p> : null}
+                  <p className="mt-2 whitespace-pre-wrap rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-2 text-[12px]">
+                    {report.message?.deleted
+                      ? "Message deleted"
+                      : report.message?.body ?? "(message unavailable)"}
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => void resolveReport(report, "DELETE_MESSAGE")}
+                      disabled={resolving !== null}
+                    >
+                      {resolving === report.id ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : null}
+                      Delete message
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void resolveReport(report, "DISMISS")}
+                      disabled={resolving !== null}
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Drawer>
+      ) : null}
     </div>
   );
 }
