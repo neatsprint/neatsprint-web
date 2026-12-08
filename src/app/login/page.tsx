@@ -104,12 +104,16 @@ export default function LoginPage() {
         <div>
           <Image
             src="/brand/neatsprint-logo.png"
-            alt="NeatSprint — AI powered enterprise agile"
-            width={1536}
-            height={495}
+            alt="NeatSprint"
+            width={640}
+            height={640}
             priority
-            className="h-auto w-[380px] max-w-full rounded-[var(--radius-lg)]"
+            className="h-auto w-[220px] rounded-[var(--radius-lg)]"
           />
+          <p className="mt-5 text-2xl font-semibold tracking-tight">NeatSprint</p>
+          <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[var(--text-tertiary)]">
+            AI-powered enterprise agile
+          </p>
         </div>
         <div className="max-w-md">
           <p className="text-3xl font-semibold leading-tight">

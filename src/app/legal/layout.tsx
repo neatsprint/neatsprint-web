@@ -8,14 +8,15 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen bg-[var(--bg-subtle)]">
       <header className="border-b bg-[var(--bg-surface)]">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-4">
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-2">
             <Image
-              src="/brand/neatsprint-logo.png"
-              alt="NeatSprint"
-              width={220}
-              height={71}
-              className="h-8 w-auto"
+              src="/brand/neatsprint-icon.png"
+              alt=""
+              width={32}
+              height={32}
+              className="size-8 rounded-[var(--radius-md)]"
             />
+            <span className="text-[15px] font-semibold tracking-tight">NeatSprint</span>
           </Link>
           <Link
             href="/login"
