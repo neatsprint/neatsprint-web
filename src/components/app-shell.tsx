@@ -14,6 +14,7 @@ import {
   Sparkles,
   Timer,
   Users,
+  Webhook,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -97,6 +98,12 @@ const nav: Array<{ section: string; items: NavItem[] }> = [
         requires: ["core:user:read", "core:user:invite", "core:user:update"],
       },
       { label: "Roles", href: "/admin/roles", icon: ShieldCheck, requires: ["core:role:read"] },
+      {
+        label: "Integrations",
+        href: "/admin/integrations",
+        icon: Webhook,
+        requires: ["core:apikey:manage", "core:webhook:manage"],
+      },
       {
         label: "Settings",
         href: "/admin/settings",

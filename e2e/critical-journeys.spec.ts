@@ -415,4 +415,57 @@ test.describe("critical journeys", () => {
       drawer.getByText(/No commits or pull requests linked yet|Pull request #|Commit /).first(),
     ).toBeVisible();
   });
+
+  test("admin creates and revokes an API key", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/admin/integrations");
+    await expect(page.getByRole("heading", { name: "Integrations" })).toBeVisible();
+
+    const name = `E2E key ${Date.now()}`;
+    await page.getByRole("button", { name: "New API key" }).click();
+    const drawer = page.getByRole("dialog", { name: "New API key" });
+    await drawer.getByLabel("Name").fill(name);
+    await drawer.getByRole("button", { name: "Create key" }).click();
+    await expect(drawer.getByText(/Copy the key for/)).toBeVisible();
+    await expect(drawer.getByText(/ns_live_/).first()).toBeVisible();
+    await drawer.locator("footer").getByRole("button", { name: "Close" }).click();
+
+    const row = page.getByRole("row", { name: new RegExp(name) });
+    await expect(row).toBeVisible({ timeout: 15_000 });
+    await row.getByRole("button", { name: "Revoke" }).click();
+    await page
+      .getByRole("dialog", { name: /Revoke E2E key/ })
+      .getByRole("button", { name: "Revoke key" })
+      .click();
+    await expect(row.getByText("REVOKED")).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("admin creates, tests and removes a webhook", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/admin/integrations");
+
+    const name = `E2E hook ${Date.now()}`;
+    await page.getByRole("button", { name: "New webhook" }).click();
+    const drawer = page.getByRole("dialog", { name: "New webhook" });
+    await drawer.getByLabel("Name").fill(name);
+    await drawer.getByLabel("Endpoint URL").fill("https://example.invalid/neatsprint");
+    await drawer.getByRole("button", { name: "Create webhook" }).click();
+    await expect(drawer.getByText(/Signing secret for/)).toBeVisible();
+    await drawer.locator("footer").getByRole("button", { name: "Close" }).click();
+
+    const item = page.locator("li", { hasText: name }).first();
+    await expect(item).toBeVisible({ timeout: 15_000 });
+    await item.getByRole("button", { name: "Test" }).click();
+    await item.getByRole("button", { name: "Log" }).click();
+    const log = page.getByRole("dialog", { name: /Deliveries for/ });
+    await expect(log.getByText("webhook.test")).toBeVisible({ timeout: 15_000 });
+    await log.locator("footer").getByRole("button", { name: "Close" }).click();
+
+    await item.getByRole("button", { name: "Remove" }).click();
+    await page
+      .getByRole("dialog", { name: /Remove E2E hook/ })
+      .getByRole("button", { name: "Remove webhook" })
+      .click();
+    await expect(page.locator("li", { hasText: name })).toHaveCount(0);
+  });
 });
