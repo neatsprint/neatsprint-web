@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
+import { InvitationsPanel, type Invitation } from "@/app/admin/users/invitations-panel";
 import { InviteForm } from "@/app/admin/users/invite-form";
-import { MfaResetButton } from "@/app/admin/users/mfa-reset-button";
+import { UserManage } from "@/app/admin/users/user-manage";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -30,25 +31,33 @@ export default async function UsersPage() {
   const usersBody = usersResponse.ok
     ? ((await usersResponse.json()) as { data: UserRow[] })
     : { data: [] };
-  const canManage = profile.permissions.includes("core:user:invite");
-  const canResetMfa = profile.permissions.includes("core:user:update");
+  const canInvite = profile.permissions.includes("core:user:invite");
+  const canManageRoles = profile.permissions.includes("core:role:manage");
+  const canUpdateUsers = profile.permissions.includes("core:user:update");
+  const canAdminister = canManageRoles || canUpdateUsers;
 
   let roles: RoleRow[] = [];
   let teams: Array<{ id: string; name: string }> = [];
-  if (canManage) {
-    const [rolesResponse, teamsResponse] = await Promise.all([
+  let invitations: Invitation[] = [];
+  if (canInvite || canManageRoles) {
+    const [rolesResponse, teamsResponse, invitationsResponse] = await Promise.all([
       gatewayFetch("/iam/roles", {}, token),
-      gatewayFetch("/teams", {}, token),
+      canInvite ? gatewayFetch("/teams", {}, token) : Promise.resolve(null),
+      canInvite ? gatewayFetch("/iam/invitations", {}, token) : Promise.resolve(null),
     ]);
     if (rolesResponse.ok) {
       const body = (await rolesResponse.json()) as { data: RoleRow[] };
       roles = body.data;
     }
-    if (teamsResponse.ok) {
+    if (teamsResponse?.ok) {
       const body = (await teamsResponse.json()) as {
         data: Array<{ id: string; name: string }>;
       };
       teams = body.data;
+    }
+    if (invitationsResponse?.ok) {
+      const body = (await invitationsResponse.json()) as { data: Invitation[] };
+      invitations = body.data;
     }
   }
 
@@ -62,13 +71,17 @@ export default async function UsersPage() {
             {usersBody.data.length} people in this workspace · signed in as {profile.email}
           </p>
         </div>
-        {canManage ? <InviteForm roles={roles} teams={teams} /> : null}
+        {canInvite ? <InviteForm roles={roles} teams={teams} /> : null}
       </div>
 
-      {!canManage ? (
+      {!canInvite ? (
         <p className="mb-4 rounded-[var(--radius-md)] border bg-[var(--bg-subtle)] p-3 text-[13px] text-[var(--text-secondary)]">
           You can view users but not invite them. Ask an owner or admin for access.
         </p>
+      ) : null}
+
+      {canInvite ? (
+        <InvitationsPanel invitations={invitations} roles={roles} teams={teams} />
       ) : null}
 
       <section className="overflow-hidden rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] shadow-[var(--shadow-e1)]">
@@ -80,7 +93,7 @@ export default async function UsersPage() {
               <th className="px-4 py-3 font-medium">Roles</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Last active</th>
-              {canResetMfa ? <th className="px-4 py-3 font-medium">Actions</th> : null}
+              {canAdminister ? <th className="px-4 py-3 font-medium">Actions</th> : null}
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -116,16 +129,22 @@ export default async function UsersPage() {
                     ? new Date(user.last_login_at).toLocaleString()
                     : "Never"}
                 </td>
-                {canResetMfa ? (
+                {canAdminister ? (
                   <td className="px-4 py-3">
-                    <MfaResetButton userId={user.id} name={user.full_name} />
+                    <UserManage
+                      user={user}
+                      roles={roles}
+                      canManageRoles={canManageRoles}
+                      canUpdateUsers={canUpdateUsers}
+                      isSelf={user.id === profile.id}
+                    />
                   </td>
                 ) : null}
               </tr>
             ))}
             {usersBody.data.length === 0 ? (
               <tr>
-                <td colSpan={canResetMfa ? 6 : 5} className="px-4 py-10 text-center text-[var(--text-secondary)]">
+                <td colSpan={canAdminister ? 6 : 5} className="px-4 py-10 text-center text-[var(--text-secondary)]">
                   No users yet. Use “Invite user” in the header to add your first teammate.
                 </td>
               </tr>

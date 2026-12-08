@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2, UserPlus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ type Team = { id: string; name: string };
 
 export function InviteForm({ roles, teams }: { roles: Role[]; teams: Team[] }) {
   const toast = useToast();
+  const router = useRouter();
   const defaultRole = roles.find((role) => role.code === "MEMBER")?.id ?? roles[0]?.id;
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
@@ -53,6 +55,7 @@ export function InviteForm({ roles, teams }: { roles: Role[]; teams: Team[] }) {
       }
       const token = body.data?.dev_token as string | undefined;
       toast.success("Invitation sent", email);
+      router.refresh();
       setEmail("");
       setTeamIds([]);
       if (token) {

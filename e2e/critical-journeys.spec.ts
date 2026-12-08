@@ -338,4 +338,44 @@ test.describe("critical journeys", () => {
       .click();
     await expect(drawer.getByText(edited, { exact: true })).toHaveCount(0);
   });
+
+  test("admin resends and revokes a pending invitation", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/admin/users");
+    await expect(page.getByRole("heading", { name: "Users" })).toBeVisible();
+
+    const email = `e2e.invite.${Date.now()}@acme-labs.com`;
+    await page.getByRole("button", { name: "Invite user" }).click();
+    const inviteDrawer = page.getByRole("dialog", { name: "Invite a teammate" });
+    await inviteDrawer.getByLabel("Email address").fill(email);
+    await inviteDrawer.getByRole("button", { name: "Send invitation" }).click();
+    await inviteDrawer.getByRole("button", { name: "Done" }).click();
+
+    const row = page.getByRole("row", { name: new RegExp(email.replace(/[.]/g, "\\.")) });
+    await expect(row).toBeVisible({ timeout: 15_000 });
+
+    await row.getByRole("button", { name: "Resend" }).click();
+    await expect(row).toBeVisible();
+
+    await row.getByRole("button", { name: "Revoke" }).click();
+    await page
+      .getByRole("dialog", { name: /Revoke the invitation/ })
+      .getByRole("button", { name: "Revoke invitation" })
+      .click();
+    await expect(row).toHaveCount(0);
+  });
+
+  test("admin manages a user's roles and account", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/admin/users");
+    const row = page.getByRole("row", { name: /Victor Viewer/ });
+    await row.getByRole("button", { name: "Manage" }).click();
+    const drawer = page.getByRole("dialog", { name: /Manage Victor Viewer/ });
+    await expect(drawer.getByText("Roles", { exact: true })).toBeVisible();
+    await expect(drawer.getByText("Multi-factor authentication")).toBeVisible();
+    await expect(drawer.getByText("VIEWER", { exact: true })).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Deactivate account" })).toBeVisible();
+    await drawer.getByRole("button", { name: "Cancel" }).click();
+    await expect(drawer).toHaveCount(0);
+  });
 });
