@@ -20,10 +20,10 @@ async function apiLogin(
   };
 }
 
-async function signIn(page: import("@playwright/test").Page) {
+async function signIn(page: import("@playwright/test").Page, user = OWNER) {
   await page.goto("/login");
-  await page.getByLabel("Email").fill(OWNER.email);
-  await page.getByLabel("Password").fill(OWNER.password);
+  await page.getByLabel("Email").fill(user.email);
+  await page.getByLabel("Password").fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/$/);
 }
@@ -467,5 +467,42 @@ test.describe("critical journeys", () => {
       .getByRole("button", { name: "Remove webhook" })
       .click();
     await expect(page.locator("li", { hasText: name })).toHaveCount(0);
+  });
+
+  test("chat posts a message that reaches another member live", async ({ page, browser }) => {
+    await signIn(page);
+    await page.goto("/chat");
+    await expect(page.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
+
+    const channel = `e2e-chat-${Date.now()}`;
+    await page.getByLabel("New channel").fill(channel);
+    await page.getByLabel("Team").selectOption({ label: "Backend Squad" });
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(page.getByRole("heading", { name: new RegExp(channel) })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const memberContext = await browser.newContext();
+    const memberPage = await memberContext.newPage();
+    try {
+      await signIn(memberPage, MEMBER);
+      await memberPage.goto("/chat");
+      await memberPage.getByRole("button", { name: new RegExp(channel) }).click();
+      await expect(
+        memberPage.getByRole("heading", { name: new RegExp(channel) }),
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(memberPage.getByText(/^\d+ online$/)).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(/^\d+ online$/)).toBeVisible({ timeout: 15_000 });
+
+      const text = `live hello ${Date.now()}`;
+      await page.getByPlaceholder("Write a message").fill(text);
+      await page.getByRole("button", { name: "Send" }).click();
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+      await expect(memberPage.getByText(text, { exact: true })).toBeVisible({
+        timeout: 15_000,
+      });
+    } finally {
+      await memberContext.close();
+    }
   });
 });

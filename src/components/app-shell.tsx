@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   LogIn,
+  MessageSquare,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -49,6 +50,12 @@ const nav: Array<{ section: string; items: NavItem[] }> = [
         requires: ["task:project:view"],
       },
       { label: "Timesheet", href: "/timesheet", icon: Clock3, requires: ["work:log:view_own"] },
+      {
+        label: "Chat",
+        href: "/chat",
+        icon: MessageSquare,
+        requires: ["chat:channel:view"],
+      },
       {
         label: "My screenshots",
         href: "/me/screenshots",

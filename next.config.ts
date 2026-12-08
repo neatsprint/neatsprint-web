@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
               "img-src 'self' data: blob: http://localhost:9000 http://localhost:9100",
               "style-src 'self' 'unsafe-inline' https://accounts.google.com",
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com/gsi/client https://challenges.cloudflare.com",
-              "connect-src 'self' http://localhost:8000 http://localhost:8100 https://accounts.google.com https://challenges.cloudflare.com ws://localhost:3000",
+              "connect-src 'self' http://localhost:8000 http://localhost:8100 https://accounts.google.com https://challenges.cloudflare.com ws://localhost:3000 ws://localhost:8000 ws://localhost:8100",
               "frame-src 'self' https://accounts.google.com/gsi/ https://challenges.cloudflare.com",
               "frame-ancestors 'none'",
               "base-uri 'self'",

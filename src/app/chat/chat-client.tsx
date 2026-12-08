@@ -1,0 +1,485 @@
+"use client";
+
+import { Hash, Loader2, Plus, Send, Wifi, WifiOff } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { useToast } from "@/components/ui/toast";
+import { formatDateTime } from "@/lib/dates";
+import { cn } from "@/lib/utils";
+
+export type ChatChannel = {
+  id: string;
+  team_id: string;
+  project_id: string | null;
+  name: string;
+  description: string | null;
+  type: string;
+  archived: boolean;
+  unread_count: number;
+  last_message_at: string | null;
+};
+
+export type ChatMessage = {
+  id: string;
+  channel_id: string;
+  author_id: string;
+  body: string | null;
+  mentions: string[];
+  edited_at: string | null;
+  deleted: boolean;
+  created_at: string;
+};
+
+type User = { id: string; full_name: string };
+type Team = { id: string; name: string };
+
+type ServerEvent = {
+  type: string;
+  channel_id?: string;
+  message?: ChatMessage;
+  id?: string;
+  user_id?: string;
+  user_ids?: string[];
+};
+
+function wsUrl(): string {
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
+  return `${base.replace(/^http/, "ws")}/chat/ws`;
+}
+
+export function ChatClient({
+  initialChannels,
+  users,
+  teams,
+  canManage,
+  currentUserId,
+}: {
+  initialChannels: ChatChannel[];
+  users: User[];
+  teams: Team[];
+  canManage: boolean;
+  currentUserId: string;
+}) {
+  const toast = useToast();
+  const [channels, setChannels] = useState(initialChannels);
+  const [selectedId, setSelectedId] = useState<string | null>(initialChannels[0]?.id ?? null);
+  const [messages, setMessages] = useState<ChatMessage[] | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [body, setBody] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [wsState, setWsState] = useState<"connecting" | "online" | "offline">("connecting");
+  const [online, setOnline] = useState<string[]>([]);
+  const [typing, setTyping] = useState<string[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [newChannel, setNewChannel] = useState("");
+  const [newTeam, setNewTeam] = useState(teams[0]?.id ?? "");
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const selectedRef = useRef<string | null>(selectedId);
+  const typingTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const lastTypingSent = useRef(0);
+
+  const userMap = new Map(users.map((user) => [user.id, user.full_name]));
+  const selected = channels.find((channel) => channel.id === selectedId) ?? null;
+
+  useEffect(() => {
+    selectedRef.current = selectedId;
+  }, [selectedId]);
+
+  const mergeMessage = useCallback((message: ChatMessage) => {
+    setMessages((current) => {
+      if (!current) return [message];
+      const index = current.findIndex((row) => row.id === message.id);
+      if (index === -1) return [...current, message];
+      const copy = [...current];
+      copy[index] = message;
+      return copy;
+    });
+  }, []);
+
+  const markRead = useCallback(async (channelId: string, messageId: string) => {
+    await fetch(`/api/session/chat/channels/${channelId}/read`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message_id: messageId }),
+    }).catch(() => null);
+    setChannels((current) =>
+      current.map((channel) =>
+        channel.id === channelId ? { ...channel, unread_count: 0 } : channel,
+      ),
+    );
+  }, []);
+
+  const openChannel = useCallback(
+    async (channelId: string) => {
+      setSelectedId(channelId);
+      setMessages(null);
+      setNextCursor(null);
+      setError(null);
+      const response = await fetch(`/api/session/chat/channels/${channelId}/messages`).catch(
+        () => null,
+      );
+      if (!response?.ok) {
+        setMessages([]);
+        setError("That channel could not be loaded.");
+        return;
+      }
+      const payload = (await response.json()) as {
+        data: ChatMessage[];
+        meta: { next_cursor: string | null };
+      };
+      setMessages(payload.data);
+      setNextCursor(payload.meta.next_cursor ?? null);
+      const last = payload.data[payload.data.length - 1];
+      if (last) void markRead(channelId, last.id);
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        wsRef.current.send(JSON.stringify({ type: "subscribe", channel_id: channelId }));
+      }
+    },
+    [markRead],
+  );
+
+  useEffect(() => {
+    const channelId = initialChannels[0]?.id;
+    if (channelId) void openChannel(channelId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    let socket: WebSocket | null = null;
+
+    async function connect() {
+      if (disposed) return;
+      setWsState("connecting");
+      const response = await fetch("/api/session/chat/tickets", { method: "POST" }).catch(
+        () => null,
+      );
+      if (!response?.ok || disposed) {
+        setWsState("offline");
+        retry = setTimeout(connect, 5000);
+        return;
+      }
+      const payload = (await response.json()) as { data: { ticket: string } };
+      socket = new WebSocket(`${wsUrl()}?ticket=${payload.data.ticket}`);
+      wsRef.current = socket;
+      socket.onopen = () => {
+        setWsState("online");
+        if (selectedRef.current) {
+          socket?.send(
+            JSON.stringify({ type: "subscribe", channel_id: selectedRef.current }),
+          );
+        }
+      };
+      socket.onmessage = (event) => {
+        let data: ServerEvent;
+        try {
+          data = JSON.parse(event.data as string) as ServerEvent;
+        } catch {
+          return;
+        }
+        if (data.type === "ready" || data.type === "presence") {
+          setOnline(data.user_ids ?? []);
+        } else if (data.type === "message" && data.message) {
+          if (data.channel_id === selectedRef.current) {
+            mergeMessage(data.message);
+            if (!data.message.deleted) void markRead(data.message.channel_id, data.message.id);
+          } else {
+            setChannels((current) =>
+              current.map((channel) =>
+                channel.id === data.channel_id
+                  ? { ...channel, unread_count: channel.unread_count + 1 }
+                  : channel,
+              ),
+            );
+          }
+        } else if (data.type === "message_updated" && data.message) {
+          if (data.channel_id === selectedRef.current) mergeMessage(data.message);
+        } else if (data.type === "message_deleted" && data.id) {
+          setMessages((current) =>
+            current?.map((row) =>
+              row.id === data.id ? { ...row, deleted: true, body: null } : row,
+            ) ?? current,
+          );
+        } else if (data.type === "typing" && data.user_id) {
+          if (data.channel_id !== selectedRef.current) return;
+          const userId = data.user_id;
+          setTyping((current) => (current.includes(userId) ? current : [...current, userId]));
+          const existing = typingTimers.current.get(userId);
+          if (existing) clearTimeout(existing);
+          typingTimers.current.set(
+            userId,
+            setTimeout(() => {
+              setTyping((current) => current.filter((value) => value !== userId));
+              typingTimers.current.delete(userId);
+            }, 4000),
+          );
+        }
+      };
+      socket.onclose = () => {
+        if (disposed) return;
+        setWsState("offline");
+        retry = setTimeout(connect, 3000);
+      };
+    }
+
+    void connect();
+    return () => {
+      disposed = true;
+      if (retry) clearTimeout(retry);
+      socket?.close();
+      wsRef.current = null;
+    };
+  }, [mergeMessage, markRead]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages?.length]);
+
+  async function loadEarlier() {
+    if (!selectedId || !nextCursor) return;
+    const response = await fetch(
+      `/api/session/chat/channels/${selectedId}/messages?before=${nextCursor}`,
+    ).catch(() => null);
+    if (!response?.ok) return;
+    const payload = (await response.json()) as {
+      data: ChatMessage[];
+      meta: { next_cursor: string | null };
+    };
+    setMessages((current) => [...payload.data, ...(current ?? [])]);
+    setNextCursor(payload.meta.next_cursor ?? null);
+  }
+
+  async function send(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selectedId || !body.trim()) return;
+    setPending(true);
+    setError(null);
+    const response = await fetch(`/api/session/chat/channels/${selectedId}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: body.trim() }),
+    }).catch(() => null);
+    setPending(false);
+    if (!response?.ok) {
+      const payload = response
+        ? ((await response.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      setError(payload.detail ?? "The message could not be sent.");
+      return;
+    }
+    const payload = (await response.json()) as { data: ChatMessage };
+    setBody("");
+    mergeMessage(payload.data);
+    void markRead(selectedId, payload.data.id);
+  }
+
+  function notifyTyping() {
+    if (!selectedId) return;
+    const now = Date.now();
+    if (now - lastTypingSent.current < 3000) return;
+    lastTypingSent.current = now;
+    wsRef.current?.send(JSON.stringify({ type: "typing", channel_id: selectedId }));
+  }
+
+  async function createChannel(event: React.FormEvent) {
+    event.preventDefault();
+    if (!newChannel.trim() || !newTeam) return;
+    setCreating(true);
+    setError(null);
+    const response = await fetch("/api/session/chat/channels", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ team_id: newTeam, name: newChannel.trim() }),
+    }).catch(() => null);
+    setCreating(false);
+    if (!response?.ok) {
+      const payload = response
+        ? ((await response.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      setError(payload.detail ?? "The channel could not be created.");
+      return;
+    }
+    const payload = (await response.json()) as { data: ChatChannel };
+    setChannels((current) => [...current, payload.data]);
+    setNewChannel("");
+    toast.success("Channel created", payload.data.name);
+    void openChannel(payload.data.id);
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
+      <aside className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)]">
+        <header className="flex items-center justify-between border-b px-3 py-2">
+          <h2 className="text-[13px] font-semibold">Channels</h2>
+          <span
+            className={cn(
+              "flex items-center gap-1 text-[11px]",
+              wsState === "online"
+                ? "text-[var(--success-600)]"
+                : "text-[var(--text-tertiary)]",
+            )}
+          >
+            {wsState === "online" ? <Wifi size={12} /> : <WifiOff size={12} />}
+            {wsState === "online" ? `${online.length} online` : "offline"}
+          </span>
+        </header>
+        <ul className="max-h-[520px] overflow-y-auto p-1">
+          {channels.map((channel) => (
+            <li key={channel.id}>
+              <button
+                type="button"
+                onClick={() => void openChannel(channel.id)}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-[var(--radius-md)] px-2 py-2 text-left text-[13px]",
+                  channel.id === selectedId
+                    ? "bg-[var(--primary-50)] text-[var(--primary-700)]"
+                    : "hover:bg-[var(--bg-subtle)]",
+                )}
+              >
+                <Hash size={14} />
+                <span className="min-w-0 flex-1 truncate">{channel.name}</span>
+                {channel.unread_count > 0 ? (
+                  <span className="rounded-full bg-[var(--primary-600)] px-1.5 text-[10px] font-semibold text-white">
+                    {channel.unread_count}
+                  </span>
+                ) : null}
+              </button>
+            </li>
+          ))}
+          {channels.length === 0 ? (
+            <li className="px-2 py-4 text-[12px] text-[var(--text-tertiary)]">
+              No channels yet.
+            </li>
+          ) : null}
+        </ul>
+        {canManage && teams.length > 0 ? (
+          <form onSubmit={createChannel} className="border-t p-2">
+            <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
+              New channel
+              <input
+                value={newChannel}
+                onChange={(event) => setNewChannel(event.target.value)}
+                placeholder="general"
+                className="mt-1 h-8 w-full rounded-[var(--radius-md)] border px-2 text-[12px]"
+              />
+            </label>
+            <select
+              value={newTeam}
+              onChange={(event) => setNewTeam(event.target.value)}
+              aria-label="Team"
+              className="mt-1 h-8 w-full rounded-[var(--radius-md)] border px-2 text-[12px]"
+            >
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
+                </option>
+              ))}
+            </select>
+            <Button
+              type="submit"
+              size="sm"
+              className="mt-2 w-full"
+              disabled={creating || !newChannel.trim()}
+            >
+              {creating ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+              Create
+            </Button>
+          </form>
+        ) : null}
+      </aside>
+
+      <section className="flex min-h-[560px] flex-col rounded-[var(--radius-lg)] border bg-[var(--bg-surface)]">
+        <header className="border-b px-4 py-3">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+            <Hash size={16} />
+            {selected?.name ?? "Select a channel"}
+          </h2>
+          {selected?.description ? (
+            <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
+              {selected.description}
+            </p>
+          ) : null}
+        </header>
+
+        {error ? <div className="px-4 pt-3"><InlineAlert>{error}</InlineAlert></div> : null}
+
+        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          {nextCursor ? (
+            <div className="text-center">
+              <Button variant="ghost" size="sm" onClick={() => void loadEarlier()}>
+                Load earlier messages
+              </Button>
+            </div>
+          ) : null}
+          {messages === null ? (
+            <p className="flex items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+              <Loader2 size={14} className="animate-spin" />
+              Loading messages…
+            </p>
+          ) : messages.length === 0 ? (
+            <p className="text-[13px] text-[var(--text-secondary)]">
+              No messages yet. Say hello.
+            </p>
+          ) : (
+            messages.map((message) => (
+              <article
+                key={message.id}
+                className={cn(
+                  "rounded-[var(--radius-md)] border p-3",
+                  message.author_id === currentUserId
+                    ? "border-[var(--primary-100)] bg-[var(--primary-50)]"
+                    : "bg-[var(--bg-subtle)]",
+                )}
+              >
+                <p className="text-[11px] text-[var(--text-tertiary)]">
+                  {userMap.get(message.author_id) ?? "Team member"} ·{" "}
+                  {formatDateTime(message.created_at)}
+                  {message.edited_at ? " · edited" : ""}
+                </p>
+                {message.deleted ? (
+                  <p className="mt-1 text-[12px] italic text-[var(--text-tertiary)]">
+                    Message deleted
+                  </p>
+                ) : (
+                  <p className="mt-1 whitespace-pre-wrap text-[13px]">{message.body}</p>
+                )}
+              </article>
+            ))
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        <div className="border-t px-4 py-2">
+          {typing.length > 0 ? (
+            <p className="mb-1 text-[11px] text-[var(--text-tertiary)]">
+              {typing.map((id) => userMap.get(id) ?? "Someone").join(", ")}{" "}
+              {typing.length === 1 ? "is" : "are"} typing…
+            </p>
+          ) : null}
+          <form onSubmit={send} className="flex gap-2">
+            <input
+              value={body}
+              onChange={(event) => {
+                setBody(event.target.value);
+                notifyTyping();
+              }}
+              placeholder={selectedId ? "Write a message" : "Select a channel first"}
+              disabled={!selectedId || pending}
+              className="h-10 flex-1 rounded-[var(--radius-md)] border px-3 text-[13px]"
+            />
+            <Button type="submit" disabled={!selectedId || pending || !body.trim()}>
+              {pending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
+              Send
+            </Button>
+          </form>
+        </div>
+      </section>
+    </div>
+  );
+}
