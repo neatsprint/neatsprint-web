@@ -494,6 +494,12 @@ test.describe("critical journeys", () => {
       await expect(memberPage.getByText(/^\d+ online$/)).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText(/^\d+ online$/)).toBeVisible({ timeout: 15_000 });
 
+      // Presence carries the client each connection came from (P2-T05).
+      await page.getByText(/^\d+ online$/).click();
+      const me = page.locator("li", { hasText: "(you)" });
+      await expect(me).toBeVisible();
+      await expect(me.getByLabel("Web")).toBeVisible();
+
       const text = `live hello ${Date.now()}`;
       await page.getByPlaceholder("Write a message").fill(text);
       await page.getByRole("button", { name: "Send" }).click();

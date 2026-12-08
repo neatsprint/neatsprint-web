@@ -1,6 +1,18 @@
 "use client";
 
-import { Flag, Hash, Loader2, Plus, Send, ShieldAlert, Wifi, WifiOff } from "lucide-react";
+import {
+  Flag,
+  Hash,
+  Laptop,
+  Loader2,
+  Monitor,
+  Plus,
+  Send,
+  ShieldAlert,
+  Smartphone,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -43,7 +55,21 @@ type ServerEvent = {
   id?: string;
   user_id?: string;
   user_ids?: string[];
+  users?: PresenceUser[];
 };
+
+type PresenceUser = { user_id: string; clients: string[] };
+
+const CLIENT_LABELS: Record<string, string> = {
+  WEB: "Web",
+  DESKTOP: "Desktop app",
+  MOBILE: "Mobile app",
+};
+
+function ClientIcon({ client, size = 12 }: { client: string; size?: number }) {
+  const Icon = client === "DESKTOP" ? Laptop : client === "MOBILE" ? Smartphone : Monitor;
+  return <Icon size={size} aria-label={CLIENT_LABELS[client] ?? "Web"} />;
+}
 
 type Report = {
   id: string;
@@ -97,6 +123,7 @@ export function ChatClient({
   const [error, setError] = useState<string | null>(null);
   const [wsState, setWsState] = useState<"connecting" | "online" | "offline">("connecting");
   const [online, setOnline] = useState<string[]>([]);
+  const [presence, setPresence] = useState<PresenceUser[]>([]);
   const [typing, setTyping] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [newChannel, setNewChannel] = useState("");
@@ -191,9 +218,11 @@ export function ChatClient({
     async function connect() {
       if (disposed) return;
       setWsState("connecting");
-      const response = await fetch("/api/session/chat/tickets", { method: "POST" }).catch(
-        () => null,
-      );
+      const response = await fetch("/api/session/chat/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client: "WEB" }),
+      }).catch(() => null);
       if (!response?.ok || disposed) {
         setWsState("offline");
         retry = setTimeout(connect, 5000);
@@ -219,6 +248,7 @@ export function ChatClient({
         }
         if (data.type === "ready" || data.type === "presence") {
           setOnline(data.user_ids ?? []);
+          setPresence(data.users ?? []);
         } else if (data.type === "message" && data.message) {
           if (data.channel_id === selectedRef.current) {
             mergeMessage(data.message);
@@ -428,17 +458,46 @@ export function ChatClient({
       <aside className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)]">
         <header className="flex items-center justify-between border-b px-3 py-2">
           <h2 className="text-[13px] font-semibold">Channels</h2>
-          <span
-            className={cn(
-              "flex items-center gap-1 text-[11px]",
-              wsState === "online"
-                ? "text-[var(--success-600)]"
-                : "text-[var(--text-tertiary)]",
-            )}
-          >
-            {wsState === "online" ? <Wifi size={12} /> : <WifiOff size={12} />}
-            {wsState === "online" ? `${online.length} online` : "offline"}
-          </span>
+          <details className="relative">
+            <summary
+              className={cn(
+                "flex cursor-pointer list-none items-center gap-1 text-[11px]",
+                wsState === "online"
+                  ? "text-[var(--success-600)]"
+                  : "text-[var(--text-tertiary)]",
+              )}
+            >
+              {wsState === "online" ? <Wifi size={12} /> : <WifiOff size={12} />}
+              {wsState === "online" ? `${online.length} online` : "offline"}
+            </summary>
+            {wsState === "online" && presence.length > 0 ? (
+              <div className="absolute right-0 z-10 mt-1 w-56 rounded-[var(--radius-md)] border bg-[var(--bg-surface)] p-2 shadow-[var(--shadow-e2)]">
+                <p className="px-1 pb-1 text-[10px] uppercase tracking-wide text-[var(--text-tertiary)]">
+                  Online now
+                </p>
+                <ul className="space-y-1">
+                  {presence.map((row) => (
+                    <li
+                      key={row.user_id}
+                      className="flex items-center justify-between gap-2 px-1 text-[12px]"
+                    >
+                      <span className="min-w-0 truncate">
+                        {userMap.get(row.user_id) ?? "Team member"}
+                        {row.user_id === currentUserId ? " (you)" : ""}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1 text-[var(--text-tertiary)]">
+                        {row.clients.map((client) => (
+                          <span key={client} title={CLIENT_LABELS[client] ?? "Web"}>
+                            <ClientIcon client={client} />
+                          </span>
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </details>
         </header>
         <ul className="max-h-[520px] overflow-y-auto p-1">
           {channels.map((channel) => (
