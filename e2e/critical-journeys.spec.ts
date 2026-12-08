@@ -378,4 +378,41 @@ test.describe("critical journeys", () => {
     await drawer.getByRole("button", { name: "Cancel" }).click();
     await expect(drawer).toHaveCount(0);
   });
+
+  test("project settings links a GitHub repository", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/projects");
+    const project = page.locator("section", { hasText: "Authentication" }).first();
+    await project.getByRole("link", { name: "Settings" }).click();
+    await expect(page.getByRole("heading", { name: "Project settings" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "GitHub" })).toBeVisible();
+
+    const repository = `e2e/gh-${Date.now()}`;
+    await page.getByLabel("Repository").fill(repository);
+    await page.getByRole("button", { name: "Link repository" }).click();
+    await expect(page.getByText(`Webhook for ${repository}`)).toBeVisible();
+    await expect(page.getByText(/\/api\/v1\/tasks\/github\/webhook\//).first()).toBeVisible();
+    await page.getByRole("button", { name: "I saved them" }).click();
+    await expect(page.getByText(repository, { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Remove" }).click();
+    await page
+      .getByRole("dialog", { name: /Remove e2e\/gh-/ })
+      .getByRole("button", { name: "Remove repository" })
+      .click();
+    await expect(page.getByText(repository, { exact: true })).toHaveCount(0);
+  });
+
+  test("the board drawer shows linked GitHub work", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/projects");
+    const project = page.locator("section", { hasText: "Authentication" }).first();
+    await project.getByRole("link", { name: "Board" }).click();
+    await page.getByRole("button", { name: /AUTH-1 / }).first().click();
+    const drawer = page.getByRole("dialog");
+    await drawer.getByRole("tab", { name: "Links" }).click();
+    await expect(
+      drawer.getByText(/No commits or pull requests linked yet|Pull request #|Commit /).first(),
+    ).toBeVisible();
+  });
 });

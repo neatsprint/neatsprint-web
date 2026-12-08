@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { ProjectSettingsForm } from "@/app/projects/[id]/settings/settings-form";
+import { ProjectGithub, type GithubLink } from "@/app/projects/[id]/settings/project-github";
 import { ProjectTeams } from "@/app/projects/[id]/settings/project-teams";
 import { AppShell } from "@/components/app-shell";
 import { ProjectUnavailable } from "@/components/project-unavailable";
@@ -45,6 +46,10 @@ export default async function ProjectSettingsPage({
     : [];
   const selected = projectTeamsResponse.ok
     ? ((await projectTeamsResponse.json()) as { data: string[] }).data
+    : [];
+  const githubResponse = await gatewayFetch(`/tasks/projects/${id}/github`, {}, token);
+  const githubLinks: GithubLink[] = githubResponse.ok
+    ? ((await githubResponse.json()) as { data: GithubLink[] }).data
     : [];
 
   return (
@@ -111,6 +116,8 @@ export default async function ProjectSettingsPage({
           canEdit={canEdit}
         />
       </section>
+
+      <ProjectGithub projectId={id} links={githubLinks} canEdit={canEdit} />
     </AppShell>
   );
 }

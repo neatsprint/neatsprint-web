@@ -60,6 +60,23 @@ type TimeRow = {
   idle_note: string | null;
   comment: string | null;
 };
+type Link = {
+  id: string;
+  kind: "COMMIT" | "PR";
+  external_id: string;
+  title: string;
+  url: string;
+  state: string;
+  author: string | null;
+  created_at: string;
+};
+
+const LINK_STATE_CLASSES: Record<string, string> = {
+  MERGED: "bg-[var(--status-done)] text-[var(--status-done-fg)]",
+  OPEN: "bg-[var(--status-in-progress)] text-[var(--status-in-progress-fg)]",
+  CLOSED: "bg-[var(--status-blocked)] text-[var(--status-blocked-fg)]",
+  COMMIT: "bg-[var(--bg-subtle)] text-[var(--text-secondary)]",
+};
 
 export const TRANSITIONS: Record<string, string[]> = {
   TODO: ["IN_PROGRESS", "BLOCKED"],
@@ -71,13 +88,14 @@ export const TRANSITIONS: Record<string, string[]> = {
 
 const CONTROL =
   "h-9 w-full rounded-[var(--radius-md)] border bg-[var(--bg-surface)] px-2 text-[13px]";
-const TABS = ["details", "comments", "attachments", "history", "time"] as const;
+const TABS = ["details", "comments", "attachments", "links", "history", "time"] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_LABELS: Record<Tab, string> = {
   details: "Details",
   comments: "Comments",
   attachments: "Attachments",
+  links: "Links",
   history: "History",
   time: "Time",
 };
@@ -116,6 +134,7 @@ export function ItemDrawer({
   const [attachments, setAttachments] = useState<Attachment[] | null>(null);
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
   const [time, setTime] = useState<TimeRow[] | null>(null);
+  const [links, setLinks] = useState<Link[] | null>(null);
   const [body, setBody] = useState("");
   const [pending, setPending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -170,7 +189,13 @@ export function ItemDrawer({
         .then((payload: { data: TimeRow[] }) => setTime(payload.data))
         .catch(() => setTime([]));
     }
-  }, [tab, history, time, item.id]);
+    if (tab === "links" && links === null) {
+      fetch(`/api/session/items/${item.id}/links`)
+        .then((response) => (response.ok ? response.json() : { data: [] }))
+        .then((payload: { data: Link[] }) => setLinks(payload.data))
+        .catch(() => setLinks([]));
+    }
+  }, [tab, history, time, links, item.id]);
 
   async function update(patch: Partial<DrawerItem>, label: string) {
     const previous: Partial<DrawerItem> = {};
@@ -687,6 +712,54 @@ export function ItemDrawer({
               />
             </label>
           </div>
+        ) : null}
+
+        {tab === "links" ? (
+          <ul className="space-y-2">
+            {links?.map((link) => (
+              <li
+                key={link.id}
+                className="rounded-[var(--radius-md)] border p-3 text-[13px]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium">
+                    {link.kind === "PR"
+                      ? `Pull request #${link.external_id}`
+                      : `Commit ${link.external_id}`}
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-full px-2 py-0.5 text-[10px] font-medium",
+                      LINK_STATE_CLASSES[link.state] ??
+                        "bg-[var(--bg-subtle)] text-[var(--text-secondary)]",
+                    )}
+                  >
+                    {link.state}
+                  </span>
+                </div>
+                <a
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 block text-[var(--primary-600)] hover:underline"
+                >
+                  {link.title}
+                </a>
+                <p className="mt-1 text-[11px] text-[var(--text-tertiary)]">
+                  {link.author ?? "GitHub"} · {formatDateTime(link.created_at)}
+                </p>
+              </li>
+            ))}
+            {links === null ? (
+              <li className="text-[13px] text-[var(--text-tertiary)]">Loading…</li>
+            ) : null}
+            {links && links.length === 0 ? (
+              <li className="text-[13px] text-[var(--text-tertiary)]">
+                No commits or pull requests linked yet. Mention {item.key} in a commit, branch or
+                PR title.
+              </li>
+            ) : null}
+          </ul>
         ) : null}
 
         {tab === "history" ? (
