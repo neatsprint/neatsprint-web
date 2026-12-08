@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  Bell,
   Clock3,
   Eye,
   FolderKanban,
@@ -69,6 +70,7 @@ const nav: Array<{ section: string; items: NavItem[] }> = [
         requires: ["report:transparency:view"],
       },
       { label: "Privacy & data", href: "/me/privacy", icon: ShieldCheck },
+      { label: "Notifications", href: "/me/notifications", icon: Bell },
       { label: "Security", href: "/me/security", icon: KeyRound },
     ],
   },

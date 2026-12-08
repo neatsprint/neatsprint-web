@@ -554,4 +554,24 @@ test.describe("critical journeys", () => {
       await memberContext.close();
     }
   });
+
+  test("notification preferences save and reload", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/me/notifications");
+    await expect(
+      page.getByRole("heading", { name: "Notifications", exact: true }),
+    ).toBeVisible();
+
+    const row = page.locator("li", { hasText: "Work assigned to me" });
+    const email = row.getByLabel("Email");
+    await expect(email).toBeChecked();
+    await email.uncheck();
+    await expect(email).not.toBeChecked();
+
+    await page.reload();
+    const reloaded = page.locator("li", { hasText: "Work assigned to me" });
+    await expect(reloaded.getByLabel("Email")).not.toBeChecked();
+    await reloaded.getByLabel("Email").check();
+    await expect(reloaded.getByLabel("Email")).toBeChecked();
+  });
 });
