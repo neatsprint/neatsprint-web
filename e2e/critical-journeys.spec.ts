@@ -561,6 +561,61 @@ test.describe("critical journeys", () => {
     }
   });
 
+  test("daily scrum posts one update and stores the reminder", async ({ page, browser }) => {
+    await signIn(page);
+    await page.goto("/chat");
+    const channel = `e2e-scrum-${Date.now()}`;
+    await page.getByLabel("New channel").fill(channel);
+    await page.getByLabel("Team").selectOption({ label: "Backend Squad" });
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(page.getByRole("heading", { name: new RegExp(channel) })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.getByRole("button", { name: "Daily scrum", exact: true }).click();
+    const scrum = page.getByRole("dialog", { name: "Daily scrum" });
+    await scrum.getByLabel("Yesterday").fill("Wrote the scheduler");
+    await scrum.getByLabel("Today").fill("Ship the drawer");
+    await scrum.getByLabel("Blockers").fill("None");
+    await scrum.getByRole("button", { name: "Post update" }).click();
+    await expect(scrum).toHaveCount(0);
+    await expect(page.getByText("Wrote the scheduler", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ship the drawer", { exact: true })).toBeVisible();
+
+    const memberContext = await browser.newContext();
+    const memberPage = await memberContext.newPage();
+    try {
+      await signIn(memberPage, MEMBER);
+      await memberPage.goto("/chat");
+      await memberPage.getByRole("button", { name: new RegExp(channel) }).click();
+      await expect(memberPage.getByText("Wrote the scheduler", { exact: true })).toBeVisible({
+        timeout: 15_000,
+      });
+    } finally {
+      await memberContext.close();
+    }
+
+    await page.getByRole("button", { name: "Reminder" }).click();
+    const reminder = page.getByRole("dialog", { name: "Daily scrum reminder" });
+    await reminder.getByLabel("Post a prompt each day").check();
+    await reminder.getByLabel("Time (UTC)").fill("09:30");
+    await reminder.getByRole("button", { name: "Save reminder" }).click();
+    await expect(reminder).toHaveCount(0);
+    await expect(page.getByText("Daily scrum prompt at 09:30 UTC")).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("button", { name: new RegExp(channel) }).click();
+    await expect(page.getByText("Daily scrum prompt at 09:30 UTC")).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await page.getByRole("button", { name: "Reminder" }).click();
+    const cleanup = page.getByRole("dialog", { name: "Daily scrum reminder" });
+    await cleanup.getByLabel("Post a prompt each day").uncheck();
+    await cleanup.getByRole("button", { name: "Save reminder" }).click();
+    await expect(cleanup).toHaveCount(0);
+  });
+
   test("notification preferences save and reload", async ({ page }) => {
     await signIn(page);
     await page.goto("/me/notifications");

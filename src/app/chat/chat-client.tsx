@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ClipboardList,
   Flag,
   Hash,
   Laptop,
@@ -8,6 +9,7 @@ import {
   Monitor,
   Plus,
   Send,
+  Settings2,
   ShieldAlert,
   Smartphone,
   Wifi,
@@ -32,16 +34,21 @@ export type ChatChannel = {
   archived: boolean;
   unread_count: number;
   last_message_at: string | null;
+  standup_enabled: boolean;
+  standup_time: string | null;
+  standup_prompt: string | null;
+  standup_last_posted_on: string | null;
 };
 
 export type ChatMessage = {
   id: string;
   channel_id: string;
-  author_id: string;
+  author_id: string | null;
   body: string | null;
   mentions: string[];
   edited_at: string | null;
   deleted: boolean;
+  system: boolean;
   created_at: string;
 };
 
@@ -69,6 +76,32 @@ const CLIENT_LABELS: Record<string, string> = {
 function ClientIcon({ client, size = 12 }: { client: string; size?: number }) {
   const Icon = client === "DESKTOP" ? Laptop : client === "MOBILE" ? Smartphone : Monitor;
   return <Icon size={size} aria-label={CLIENT_LABELS[client] ?? "Web"} />;
+}
+
+function MessageBody({ body }: { body: string }) {
+  return (
+    <div className="mt-1 space-y-1 text-[13px]">
+      {body.split("\n").map((line, index) => {
+        const heading = /^\*\*(.+)\*\*$/.exec(line);
+        if (heading) {
+          return (
+            <p
+              key={index}
+              className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)]"
+            >
+              {heading[1]}
+            </p>
+          );
+        }
+        if (!line.trim()) return null;
+        return (
+          <p key={index} className="whitespace-pre-wrap">
+            {line}
+          </p>
+        );
+      })}
+    </div>
+  );
 }
 
 type Report = {
@@ -137,6 +170,18 @@ export function ChatClient({
   const [reports, setReports] = useState<Report[] | null>(null);
   const [openReports, setOpenReports] = useState(0);
   const [resolving, setResolving] = useState<string | null>(null);
+  const [standupOpen, setStandupOpen] = useState(false);
+  const [standupYesterday, setStandupYesterday] = useState("");
+  const [standupToday, setStandupToday] = useState("");
+  const [standupBlockers, setStandupBlockers] = useState("");
+  const [standupPending, setStandupPending] = useState(false);
+  const [standupError, setStandupError] = useState<string | null>(null);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [configEnabled, setConfigEnabled] = useState(false);
+  const [configTime, setConfigTime] = useState("09:30");
+  const [configPrompt, setConfigPrompt] = useState("");
+  const [configPending, setConfigPending] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const selectedRef = useRef<string | null>(selectedId);
@@ -453,6 +498,86 @@ export function ChatClient({
     }
   }
 
+  function openStandup() {
+    setStandupOpen(true);
+    setStandupError(null);
+  }
+
+  async function submitStandup(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selectedId) return;
+    setStandupPending(true);
+    setStandupError(null);
+    const response = await fetch(`/api/session/chat/channels/${selectedId}/standup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        yesterday: standupYesterday.trim() || null,
+        today: standupToday.trim() || null,
+        blockers: standupBlockers.trim() || null,
+      }),
+    }).catch(() => null);
+    setStandupPending(false);
+    if (!response?.ok) {
+      const payload = response
+        ? ((await response.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      setStandupError(payload.detail ?? "The scrum update could not be posted.");
+      return;
+    }
+    const payload = (await response.json()) as { data: ChatMessage };
+    mergeMessage(payload.data);
+    void markRead(selectedId, payload.data.id);
+    setStandupYesterday("");
+    setStandupToday("");
+    setStandupBlockers("");
+    setStandupOpen(false);
+    toast.success("Scrum update posted", selected?.name ?? "Channel");
+  }
+
+  function openConfig() {
+    setConfigEnabled(selected?.standup_enabled ?? false);
+    setConfigTime(selected?.standup_time ?? "09:30");
+    setConfigPrompt(selected?.standup_prompt ?? "");
+    setConfigError(null);
+    setConfigOpen(true);
+  }
+
+  async function saveConfig(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selectedId) return;
+    setConfigPending(true);
+    setConfigError(null);
+    const response = await fetch(`/api/session/chat/channels/${selectedId}/standup`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        enabled: configEnabled,
+        time: configTime || null,
+        prompt: configPrompt.trim() || null,
+      }),
+    }).catch(() => null);
+    setConfigPending(false);
+    if (!response?.ok) {
+      const payload = response
+        ? ((await response.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      setConfigError(payload.detail ?? "The reminder could not be saved.");
+      return;
+    }
+    const payload = (await response.json()) as { data: ChatChannel };
+    setChannels((current) =>
+      current.map((channel) => (channel.id === payload.data.id ? payload.data : channel)),
+    );
+    setConfigOpen(false);
+    toast.success(
+      payload.data.standup_enabled ? "Daily scrum reminder on" : "Daily scrum reminder off",
+      payload.data.standup_enabled
+        ? `Next prompt at ${payload.data.standup_time} UTC`
+        : selected?.name,
+    );
+  }
+
   return (
     <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
       <aside className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)]">
@@ -576,13 +701,32 @@ export function ChatClient({
                 {selected.description}
               </p>
             ) : null}
+            {selected?.standup_enabled ? (
+              <p className="mt-0.5 text-[11px] text-[var(--text-tertiary)]">
+                Daily scrum prompt at {selected.standup_time ?? "—"} UTC
+              </p>
+            ) : null}
           </div>
-          {canModerate ? (
-            <Button variant="secondary" size="sm" onClick={() => void openReportQueue()}>
-              <ShieldAlert size={14} />
-              Reports{openReports > 0 ? ` (${openReports})` : ""}
-            </Button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {selected && canSend && !selected.archived ? (
+              <Button variant="secondary" size="sm" onClick={openStandup}>
+                <ClipboardList size={14} />
+                Daily scrum
+              </Button>
+            ) : null}
+            {selected && canManage ? (
+              <Button variant="ghost" size="sm" onClick={openConfig}>
+                <Settings2 size={14} />
+                Reminder
+              </Button>
+            ) : null}
+            {canModerate ? (
+              <Button variant="secondary" size="sm" onClick={() => void openReportQueue()}>
+                <ShieldAlert size={14} />
+                Reports{openReports > 0 ? ` (${openReports})` : ""}
+              </Button>
+            ) : null}
+          </div>
         </header>
 
         {error ? <div className="px-4 pt-3"><InlineAlert>{error}</InlineAlert></div> : null}
@@ -605,45 +749,63 @@ export function ChatClient({
               No messages yet. Say hello.
             </p>
           ) : (
-            messages.map((message) => (
-              <article
-                key={message.id}
-                className={cn(
-                  "rounded-[var(--radius-md)] border p-3",
-                  message.author_id === currentUserId
-                    ? "border-[var(--primary-100)] bg-[var(--primary-50)]"
-                    : "bg-[var(--bg-subtle)]",
-                )}
-              >
-                <p className="text-[11px] text-[var(--text-tertiary)]">
-                  {userMap.get(message.author_id) ?? "Team member"} ·{" "}
-                  {formatDateTime(message.created_at)}
-                  {message.edited_at ? " · edited" : ""}
-                </p>
-                {message.deleted ? (
-                  <p className="mt-1 text-[12px] italic text-[var(--text-tertiary)]">
-                    Message deleted
+            messages.map((message) =>
+              message.system ? (
+                <article
+                  key={message.id}
+                  className="rounded-[var(--radius-md)] border border-dashed bg-[var(--bg-subtle)] p-3"
+                >
+                  <p className="text-[11px] font-medium text-[var(--text-tertiary)]">
+                    Daily scrum · {formatDateTime(message.created_at)}
                   </p>
-                ) : (
-                  <p className="mt-1 whitespace-pre-wrap text-[13px]">{message.body}</p>
-                )}
-                {!message.deleted && message.author_id !== currentUserId ? (
-                  <div className="mt-1 text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setReportTarget(message);
-                        setReportError(null);
-                      }}
-                    >
-                      <Flag size={12} />
-                      Report
-                    </Button>
-                  </div>
-                ) : null}
-              </article>
-            ))
+                  {message.deleted ? (
+                    <p className="mt-1 text-[12px] italic text-[var(--text-tertiary)]">
+                      Message deleted
+                    </p>
+                  ) : (
+                    <MessageBody body={message.body ?? ""} />
+                  )}
+                </article>
+              ) : (
+                <article
+                  key={message.id}
+                  className={cn(
+                    "rounded-[var(--radius-md)] border p-3",
+                    message.author_id === currentUserId
+                      ? "border-[var(--primary-100)] bg-[var(--primary-50)]"
+                      : "bg-[var(--bg-subtle)]",
+                  )}
+                >
+                  <p className="text-[11px] text-[var(--text-tertiary)]">
+                    {userMap.get(message.author_id ?? "") ?? "Team member"} ·{" "}
+                    {formatDateTime(message.created_at)}
+                    {message.edited_at ? " · edited" : ""}
+                  </p>
+                  {message.deleted ? (
+                    <p className="mt-1 text-[12px] italic text-[var(--text-tertiary)]">
+                      Message deleted
+                    </p>
+                  ) : (
+                    <MessageBody body={message.body ?? ""} />
+                  )}
+                  {!message.deleted && message.author_id !== currentUserId ? (
+                    <div className="mt-1 text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setReportTarget(message);
+                          setReportError(null);
+                        }}
+                      >
+                        <Flag size={12} />
+                        Report
+                      </Button>
+                    </div>
+                  ) : null}
+                </article>
+              ),
+            )
           )}
           <div ref={bottomRef} />
         </div>
@@ -686,7 +848,7 @@ export function ChatClient({
       {reportTarget ? (
         <Drawer
           title="Report a message"
-          subtitle={userMap.get(reportTarget.author_id) ?? "Team member"}
+          subtitle={userMap.get(reportTarget.author_id ?? "") ?? "Team member"}
           onClose={() => {
             if (!reportPending) setReportTarget(null);
           }}
@@ -745,6 +907,145 @@ export function ChatClient({
           </label>
           <p className="mt-3 text-[12px] text-[var(--text-tertiary)]">
             Moderators see your name with the report. The author is not notified automatically.
+          </p>
+        </Drawer>
+      ) : null}
+
+      {standupOpen ? (
+        <Drawer
+          title="Daily scrum"
+          subtitle={selected?.name ?? "Channel"}
+          onClose={() => {
+            if (!standupPending) setStandupOpen(false);
+          }}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setStandupOpen(false)}
+                disabled={standupPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={(event) => void submitStandup(event)}
+                disabled={standupPending}
+              >
+                {standupPending ? <Loader2 size={16} className="animate-spin" /> : null}
+                Post update
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-[12px] text-[var(--text-secondary)]">
+            Posted to the channel as one message with Yesterday, Today and Blockers sections.
+            Empty answers show a dash.
+          </p>
+          {standupError ? (
+            <p role="alert" className="mt-3 text-[13px] text-[var(--danger-600)]">
+              {standupError}
+            </p>
+          ) : null}
+          <label className="mt-4 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Yesterday
+            <textarea
+              value={standupYesterday}
+              onChange={(event) => setStandupYesterday(event.target.value)}
+              rows={2}
+              maxLength={2000}
+              className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-[13px]"
+            />
+          </label>
+          <label className="mt-3 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Today
+            <textarea
+              value={standupToday}
+              onChange={(event) => setStandupToday(event.target.value)}
+              rows={2}
+              maxLength={2000}
+              className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-[13px]"
+            />
+          </label>
+          <label className="mt-3 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Blockers
+            <textarea
+              value={standupBlockers}
+              onChange={(event) => setStandupBlockers(event.target.value)}
+              rows={2}
+              maxLength={2000}
+              className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-[13px]"
+            />
+          </label>
+        </Drawer>
+      ) : null}
+
+      {configOpen ? (
+        <Drawer
+          title="Daily scrum reminder"
+          subtitle={selected?.name ?? "Channel"}
+          onClose={() => {
+            if (!configPending) setConfigOpen(false);
+          }}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setConfigOpen(false)}
+                disabled={configPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={(event) => void saveConfig(event)}
+                disabled={configPending || (configEnabled && !configTime)}
+              >
+                {configPending ? <Loader2 size={16} className="animate-spin" /> : null}
+                Save reminder
+              </Button>
+            </div>
+          }
+        >
+          {configError ? (
+            <p role="alert" className="mb-3 text-[13px] text-[var(--danger-600)]">
+              {configError}
+            </p>
+          ) : null}
+          <label className="flex items-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              checked={configEnabled}
+              onChange={(event) => setConfigEnabled(event.target.checked)}
+            />
+            Post a prompt each day
+          </label>
+          <label className="mt-4 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Time (UTC)
+            <input
+              type="time"
+              value={configTime}
+              onChange={(event) => setConfigTime(event.target.value)}
+              required={configEnabled}
+              className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 text-[13px]"
+            />
+          </label>
+          <label className="mt-3 block text-[12px] font-medium text-[var(--text-secondary)]">
+            Prompt (optional)
+            <textarea
+              value={configPrompt}
+              onChange={(event) => setConfigPrompt(event.target.value)}
+              rows={3}
+              maxLength={500}
+              placeholder="Daily scrum: post your Yesterday, Today and Blockers."
+              className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-[13px]"
+            />
+          </label>
+          <p className="mt-3 text-[12px] text-[var(--text-tertiary)]">
+            One prompt is posted per channel per day. Leave the prompt blank to use the default
+            wording.
           </p>
         </Drawer>
       ) : null}
