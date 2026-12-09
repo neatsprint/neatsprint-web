@@ -572,7 +572,10 @@ test.describe("critical journeys", () => {
       timeout: 15_000,
     });
 
-    await page.getByRole("button", { name: "Daily scrum", exact: true }).click();
+    await page
+      .locator("section")
+      .getByRole("button", { name: "Daily scrum", exact: true })
+      .click();
     const scrum = page.getByRole("dialog", { name: "Daily scrum" });
     await scrum.getByLabel("Yesterday").fill("Wrote the scheduler");
     await scrum.getByLabel("Today").fill("Ship the drawer");
@@ -595,7 +598,7 @@ test.describe("critical journeys", () => {
       await memberContext.close();
     }
 
-    await page.getByRole("button", { name: "Reminder" }).click();
+    await page.locator("section").getByRole("button", { name: "Reminder" }).click();
     const reminder = page.getByRole("dialog", { name: "Daily scrum reminder" });
     await reminder.getByLabel("Post a prompt each day").check();
     await reminder.getByLabel("Time (UTC)").fill("09:30");
@@ -609,7 +612,7 @@ test.describe("critical journeys", () => {
       timeout: 15_000,
     });
 
-    await page.getByRole("button", { name: "Reminder" }).click();
+    await page.locator("section").getByRole("button", { name: "Reminder" }).click();
     const cleanup = page.getByRole("dialog", { name: "Daily scrum reminder" });
     await cleanup.getByLabel("Post a prompt each day").uncheck();
     await cleanup.getByRole("button", { name: "Save reminder" }).click();
