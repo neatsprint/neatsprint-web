@@ -393,14 +393,15 @@ test.describe("critical journeys", () => {
     await expect(page.getByText(`Webhook for ${repository}`)).toBeVisible();
     await expect(page.getByText(/\/api\/v1\/tasks\/github\/webhook\//).first()).toBeVisible();
     await page.getByRole("button", { name: "I saved them" }).click();
-    await expect(page.getByText(repository, { exact: true })).toBeVisible();
+    const linked = page.getByRole("listitem").filter({ hasText: repository });
+    await expect(linked).toBeVisible();
 
-    await page.getByRole("button", { name: "Remove" }).click();
+    await linked.getByRole("button", { name: "Remove" }).click();
     await page
       .getByRole("dialog", { name: /Remove e2e\/gh-/ })
       .getByRole("button", { name: "Remove repository" })
       .click();
-    await expect(page.getByText(repository, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("listitem").filter({ hasText: repository })).toHaveCount(0);
   });
 
   test("the board drawer shows linked GitHub work", async ({ page }) => {
