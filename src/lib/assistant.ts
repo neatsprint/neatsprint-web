@@ -17,9 +17,24 @@ export type Citation = {
   permission: string;
 };
 
+export type ProjectFacts = {
+  project_id: string;
+  project_name: string;
+  from: string;
+  to: string;
+  total_hours: number;
+  users: Array<{
+    user_id: string;
+    full_name: string | null;
+    hours: number;
+    entries: number;
+  }>;
+};
+
 export type AssistantAnswer = {
   answer: string;
   citations: Citation[];
+  facts?: ProjectFacts;
   audit_id: string;
   usage?: { prompt_tokens: number; completion_tokens: number; cost_micros: number };
   latency_ms?: number;
