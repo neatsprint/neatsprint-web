@@ -11,6 +11,7 @@ import {
   costLabel,
   readSseStream,
   type Citation,
+  type ProjectFacts,
 } from "@/lib/assistant";
 
 type Draft = {
@@ -46,6 +47,7 @@ export function AssistantPanel({
   const [answer, setAnswer] = useState("");
   const [citations, setCitations] = useState<Citation[]>([]);
   const [cost, setCost] = useState<number | undefined>(undefined);
+  const [facts, setFacts] = useState<ProjectFacts | null>(null);
   const [busy, setBusy] = useState<"ask" | "summary" | "draft" | "confirm" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stored, setStored] = useState<StoredDraft | null>(null);
@@ -89,6 +91,7 @@ export function AssistantPanel({
         setAnswer(event.payload.answer);
         setCitations(event.payload.citations ?? []);
         setCost(event.payload.usage?.cost_micros);
+        setFacts(event.payload.facts ?? null);
       }
       if (event.type === "error") settle(event.detail, "The assistant could not answer.");
     }).catch(() => settle(undefined, "The answer was interrupted."));
@@ -247,6 +250,29 @@ export function AssistantPanel({
       {answer ? (
         <article className="mt-3 rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-3">
           <p className="whitespace-pre-wrap text-[14px] leading-relaxed">{answer}</p>
+          {facts && facts.users.length > 0 ? (
+            <table className="mt-3 w-full text-[12px]">
+              <caption className="text-left text-[var(--text-tertiary)]">
+                {facts.project_name} · {facts.from} to {facts.to} · {facts.total_hours}h total
+              </caption>
+              <thead>
+                <tr className="text-left text-[var(--text-tertiary)]">
+                  <th className="py-1 font-medium">Person</th>
+                  <th className="py-1 text-right font-medium">Hours</th>
+                  <th className="py-1 text-right font-medium">Entries</th>
+                </tr>
+              </thead>
+              <tbody>
+                {facts.users.map((user) => (
+                  <tr key={user.user_id}>
+                    <td className="py-0.5">{user.full_name ?? user.user_id}</td>
+                    <td className="py-0.5 text-right">{user.hours}</td>
+                    <td className="py-0.5 text-right">{user.entries}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
           {citations.length > 0 ? (
             <ul className="mt-3 flex flex-wrap gap-2" aria-label="Sources">
               {citations.map((citation) => (
