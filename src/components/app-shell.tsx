@@ -23,6 +23,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { NeatAiDrawer } from "@/components/neat-ai-drawer";
 import { NotificationBell } from "@/components/notification-bell";
 import { LegalFooter } from "@/components/legal-footer";
 import { GlobalSearch } from "@/components/global-search";
@@ -198,6 +199,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [timer, setTimer] = useState<ShellTimer | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [aiOpen, setAiOpen] = useState(false);
 
   useEffect(() => {
     fetch("/api/session/me")
@@ -339,14 +341,16 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {profile ? (
             <div className="ml-auto flex items-center gap-2">
-              <span
-                aria-disabled="true"
-                title="Neat AI is coming soon"
-                className="hidden cursor-not-allowed items-center gap-1.5 rounded-full border border-dashed px-3 py-1 text-[12px] text-[var(--text-tertiary)] sm:flex"
+              <button
+                type="button"
+                onClick={() => setAiOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={aiOpen}
+                className="hidden items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] sm:flex"
               >
                 <Sparkles size={14} />
                 Neat AI
-              </span>
+              </button>
               <UserMenu
                 name={profile.full_name}
                 email={profile.email}
@@ -363,6 +367,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           ) : null}
         </header>
+
+        <NeatAiDrawer
+          open={aiOpen}
+          onClose={() => setAiOpen(false)}
+          canDraft={profile?.permissions?.includes("task:item:create") ?? false}
+        />
 
         <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 p-4 md:p-6">
           <nav

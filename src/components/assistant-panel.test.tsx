@@ -55,7 +55,7 @@ describe("AssistantPanel", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<AssistantPanel projectId="project-1" canDraft={false} />);
+    render(<AssistantPanel defaultProjectId="project-1" canDraft={false} />);
     fireEvent.change(screen.getByLabelText("Your question"), {
       target: { value: "What is blocking AUTH-12?" },
     });
@@ -84,7 +84,7 @@ describe("AssistantPanel", () => {
       ),
     );
 
-    render(<AssistantPanel projectId="project-1" canDraft={false} />);
+    render(<AssistantPanel defaultProjectId="project-1" canDraft={false} />);
     fireEvent.change(screen.getByLabelText("Your question"), {
       target: { value: "Anything?" },
     });
@@ -94,7 +94,7 @@ describe("AssistantPanel", () => {
   });
 
   it("hides the draft action without the create permission", () => {
-    render(<AssistantPanel projectId="project-1" canDraft={false} />);
+    render(<AssistantPanel defaultProjectId="project-1" canDraft={false} />);
     expect(screen.queryByRole("button", { name: /Draft an item/ })).toBeNull();
   });
 
@@ -119,7 +119,7 @@ describe("AssistantPanel", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<AssistantPanel projectId="project-1" canDraft />);
+    render(<AssistantPanel defaultProjectId="project-1" canDraft />);
     fireEvent.change(screen.getByLabelText("Your question"), {
       target: { value: "Add retry to the SSO callback" },
     });

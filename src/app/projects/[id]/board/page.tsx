@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 
 import { BoardClient, type BoardItem } from "@/app/projects/[id]/board/board-client";
 import { AppShell } from "@/components/app-shell";
-import { AssistantPanel } from "@/components/assistant-panel";
 import { ProjectUnavailable } from "@/components/project-unavailable";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
@@ -90,13 +89,6 @@ export default async function BoardPage({ params }: { params: Promise<{ id: stri
           </Link>
         </nav>
       </div>
-
-      {profile.permissions.includes("ai:use") ? (
-        <AssistantPanel
-          projectId={id}
-          canDraft={profile.permissions.includes("task:item:create")}
-        />
-      ) : null}
 
       {!boardResponse.ok ? (
         <InlineAlert>Some board data could not be loaded. Try refreshing the page.</InlineAlert>

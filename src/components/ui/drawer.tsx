@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 
 export function Drawer({
   title,
+  label,
   subtitle,
   onClose,
   children,
@@ -14,6 +15,8 @@ export function Drawer({
   widthClass = "max-w-xl",
 }: {
   title: ReactNode;
+  /** Accessible name when the visible title is not a plain string. */
+  label?: string;
   subtitle?: ReactNode;
   onClose: () => void;
   children: ReactNode;
@@ -33,7 +36,7 @@ export function Drawer({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label={typeof title === "string" ? title : "Details"}
+        aria-label={label ?? (typeof title === "string" ? title : "Details")}
         className={cn(
           "flex h-full w-full flex-col border-l bg-[var(--bg-surface)] shadow-[var(--shadow-e3)]",
           widthClass,

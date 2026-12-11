@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, Loader2, Sparkles, X } from "lucide-react";
+import { Check, Loader2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -24,34 +24,56 @@ type Draft = {
 
 type StoredDraft = { action_id: string; expires_at: string; draft: Draft };
 
+type ProjectOption = { id: string; key: string; name: string };
+
 type Problem = { code?: string; detail?: string };
 
 const PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"] as const;
 
 /**
- * Ask panel with citations, a weekly summary and draft review (`P3-T05`..`T07`).
+ * The assistant itself, hosted in the Neat AI drawer (`P3-T05`..`T07`).
  *
- * The assistant never writes: a draft appears for review and only `Confirm` creates the item,
- * through the caller's own session.
+ * Ask (streamed, grounded, with sources and computed facts), summarise the week, and draft an item
+ * for review. The assistant never writes: only `Create item` creates, through the user's own
+ * session.
  */
 export function AssistantPanel({
-  projectId,
-  canDraft,
+  defaultProjectId,
+  canDraft = false,
 }: {
-  projectId: string;
-  canDraft: boolean;
+  defaultProjectId?: string | null;
+  canDraft?: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [citations, setCitations] = useState<Citation[]>([]);
-  const [cost, setCost] = useState<number | undefined>(undefined);
   const [facts, setFacts] = useState<ProjectFacts | null>(null);
+  const [cost, setCost] = useState<number | undefined>(undefined);
   const [busy, setBusy] = useState<"ask" | "summary" | "draft" | "confirm" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stored, setStored] = useState<StoredDraft | null>(null);
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [projectId, setProjectId] = useState<string>(defaultProjectId ?? "");
   const answerRef = useRef("");
+
+  // The drawer has no board context, so the draft picker learns the projects itself.
+  useEffect(() => {
+    if (!canDraft || defaultProjectId) return;
+    let cancelled = false;
+    void fetch("/api/session/projects")
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((payload: { data?: ProjectOption[] } | null) => {
+        if (cancelled || !payload?.data) return;
+        setProjects(payload.data);
+        setProjectId((current) => current || (payload.data?.[0]?.id ?? ""));
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [canDraft, defaultProjectId]);
 
   const settle = useCallback((detail: string | undefined, fallback: string) => {
     setError(detail || fallback);
@@ -65,6 +87,7 @@ export function AssistantPanel({
     setError(null);
     setAnswer("");
     setCitations([]);
+    setFacts(null);
     setCost(undefined);
     answerRef.current = "";
 
@@ -81,19 +104,21 @@ export function AssistantPanel({
       return;
     }
 
-    await readSseStream(response.body, (event) => {
-      if (event.type === "meta") setCitations(event.citations);
-      if (event.type === "token") {
-        answerRef.current += event.text;
+    await readSseStream(response.body, (streamEvent) => {
+      if (streamEvent.type === "meta") setCitations(streamEvent.citations);
+      if (streamEvent.type === "token") {
+        answerRef.current += streamEvent.text;
         setAnswer(answerRef.current);
       }
-      if (event.type === "done") {
-        setAnswer(event.payload.answer);
-        setCitations(event.payload.citations ?? []);
-        setCost(event.payload.usage?.cost_micros);
-        setFacts(event.payload.facts ?? null);
+      if (streamEvent.type === "done") {
+        setAnswer(streamEvent.payload.answer);
+        setCitations(streamEvent.payload.citations ?? []);
+        setCost(streamEvent.payload.usage?.cost_micros);
+        setFacts(streamEvent.payload.facts ?? null);
       }
-      if (event.type === "error") settle(event.detail, "The assistant could not answer.");
+      if (streamEvent.type === "error") {
+        settle(streamEvent.detail, "The assistant could not answer.");
+      }
     }).catch(() => settle(undefined, "The answer was interrupted."));
 
     setBusy(null);
@@ -104,6 +129,7 @@ export function AssistantPanel({
     setBusy("summary");
     setError(null);
     setCitations([]);
+    setFacts(null);
     const response = await fetch("/api/session/ai/summaries/work", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -120,15 +146,17 @@ export function AssistantPanel({
     };
     setAnswer(payload.data.answer);
     setCost(payload.data.usage?.cost_micros);
-    if (payload.data.entries === 0) {
-      toast.info("No logged time in the last week.");
-    }
+    if (payload.data.entries === 0) toast.info("No logged time in the last week.");
   }
 
   async function draft(event: React.FormEvent) {
     event.preventDefault();
     const brief = question.trim();
     if (!brief || busy) return;
+    if (!projectId) {
+      settle(undefined, "Choose a project before drafting an item.");
+      return;
+    }
     setBusy("draft");
     setError(null);
     const response = await fetch("/api/session/ai/drafts/backlog-item", {
@@ -153,7 +181,7 @@ export function AssistantPanel({
     const response = await fetch(`/api/session/ai/actions/${stored.action_id}/confirm`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
+      body: JSON.stringify({ project_id: projectId || undefined }),
     }).catch(() => null);
     setBusy(null);
     if (!response?.ok) {
@@ -188,29 +216,19 @@ export function AssistantPanel({
   }
 
   return (
-    <section
-      aria-label="Assistant"
-      className="mb-5 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-4"
-    >
-      <div className="flex items-center gap-2">
-        <Sparkles className="h-4 w-4 text-[var(--primary-600)]" aria-hidden />
-        <h2 className="text-[14px] font-semibold">Assistant</h2>
-        <span className="text-[12px] text-[var(--text-tertiary)]">
-          Answers only from work you can see, and cites it.
-        </span>
-      </div>
-
-      <form onSubmit={ask} className="mt-3 flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
+      <form onSubmit={ask} className="flex flex-col gap-2">
         <label className="sr-only" htmlFor="assistant-question">
           Your question
         </label>
         <textarea
           id="assistant-question"
+          autoFocus
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
-          rows={2}
+          rows={3}
           maxLength={8000}
-          placeholder="What is blocking AUTH-12? Who worked on the release last week?"
+          placeholder="What is blocking AUTH-12? Who worked most on FlowX last week?"
           className="w-full resize-y rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 text-[14px] outline-none focus:border-[var(--primary-500)]"
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -227,28 +245,42 @@ export function AssistantPanel({
               type="button"
               variant="secondary"
               onClick={draft}
-              disabled={busy !== null || !question.trim()}
+              disabled={busy !== null || !question.trim() || !projectId}
             >
               {busy === "draft" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Draft an item from this
+              Draft an item
             </Button>
           ) : null}
-          {cost !== undefined ? (
-            <span className="ml-auto text-[12px] text-[var(--text-tertiary)]">
-              Cost {costLabel(cost)}
-            </span>
-          ) : null}
         </div>
+        {canDraft && projects.length > 0 && !defaultProjectId ? (
+          <label className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+            Project for the draft
+            <select
+              value={projectId}
+              onChange={(event) => setProjectId(event.target.value)}
+              className="min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-1 text-[12px]"
+            >
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.key} · {project.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {cost !== undefined ? (
+          <span className="text-[12px] text-[var(--text-tertiary)]">Cost {costLabel(cost)}</span>
+        ) : null}
       </form>
 
       {error ? (
-        <p role="alert" className="mt-3 text-[13px] text-[var(--danger-600)]">
+        <p role="alert" className="text-[13px] text-[var(--danger-600)]">
           {error}
         </p>
       ) : null}
 
       {answer ? (
-        <article className="mt-3 rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-3">
+        <article className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-3">
           <p className="whitespace-pre-wrap text-[14px] leading-relaxed">{answer}</p>
           {facts && facts.users.length > 0 ? (
             <table className="mt-3 w-full text-[12px]">
@@ -290,7 +322,7 @@ export function AssistantPanel({
       ) : null}
 
       {stored ? (
-        <div className="mt-3 rounded-[var(--radius-md)] border border-[var(--primary-200)] p-3">
+        <div className="rounded-[var(--radius-md)] border border-[var(--primary-200)] p-3">
           <h3 className="text-[13px] font-semibold">Draft item — review before creating</h3>
           <label className="mt-2 block text-[12px] text-[var(--text-secondary)]" htmlFor="draft-title">
             Title
@@ -374,6 +406,6 @@ export function AssistantPanel({
           </p>
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }
