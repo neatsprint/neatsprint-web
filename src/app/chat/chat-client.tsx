@@ -8,6 +8,7 @@ import {
   Loader2,
   Monitor,
   Plus,
+  Trash2,
   Send,
   Settings2,
   ShieldAlert,
@@ -18,6 +19,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { useToast } from "@/components/ui/toast";
@@ -182,6 +184,8 @@ export function ChatClient({
   const [configPrompt, setConfigPrompt] = useState("");
   const [configPending, setConfigPending] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePending, setDeletePending] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const selectedRef = useRef<string | null>(selectedId);
@@ -419,6 +423,29 @@ export function ChatClient({
     setNewChannel("");
     toast.success("Channel created", payload.data.name);
     void openChannel(payload.data.id);
+  }
+
+  async function deleteChannel() {
+    if (!selectedId) return;
+    setDeletePending(true);
+    setError(null);
+    const response = await fetch(`/api/session/chat/channels/${selectedId}`, {
+      method: "DELETE",
+    }).catch(() => null);
+    setDeletePending(false);
+    if (!response?.ok) {
+      const payload = response
+        ? ((await response.json().catch(() => ({}))) as { detail?: string })
+        : {};
+      setDeleteOpen(false);
+      setError(payload.detail ?? "The channel could not be deleted.");
+      return;
+    }
+    const remaining = channels.filter((channel) => channel.id !== selectedId);
+    setChannels(remaining);
+    setSelectedId(remaining[0]?.id ?? null);
+    setDeleteOpen(false);
+    toast.success("Channel deleted", "Messages are retained for audit.");
   }
 
   const refreshReportCount = useCallback(async () => {
@@ -720,6 +747,17 @@ export function ChatClient({
                 Reminder
               </Button>
             ) : null}
+            {selected && canManage ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-[var(--danger-600)]"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 size={14} />
+                Delete
+              </Button>
+            ) : null}
             {canModerate ? (
               <Button variant="secondary" size="sm" onClick={() => void openReportQueue()}>
                 <ShieldAlert size={14} />
@@ -909,6 +947,17 @@ export function ChatClient({
             Moderators see your name with the report. The author is not notified automatically.
           </p>
         </Drawer>
+      ) : null}
+
+      {deleteOpen && selected ? (
+        <ConfirmDialog
+          title={`Delete #${selected.name}?`}
+          body="This removes the channel for everyone on the team. Messages are retained for audit but cannot be reopened from the app."
+          confirmLabel="Delete channel"
+          pending={deletePending}
+          onConfirm={() => void deleteChannel()}
+          onCancel={() => setDeleteOpen(false)}
+        />
       ) : null}
 
       {standupOpen ? (
