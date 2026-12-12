@@ -340,13 +340,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           <ThemeToggle />
 
           {profile ? (
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-4">
               <button
                 type="button"
                 onClick={() => setAiOpen(true)}
                 aria-haspopup="dialog"
                 aria-expanded={aiOpen}
-                className="hidden items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] sm:flex"
+                className="hidden items-center gap-1.5 rounded-full border bg-[var(--primary-100)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--primary-700)] shadow-sm transition-colors hover:bg-[var(--primary-600)] hover:text-white sm:flex"
+                // Tailwind v4 treats an arbitrary border-colour as a width, so the accent border is
+                // set inline where the token is unambiguous.
+                style={{ borderColor: "var(--primary-600)" }}
               >
                 <Sparkles size={14} />
                 Neat AI
