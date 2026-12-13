@@ -80,15 +80,22 @@ export default async function PlanningPage({
 
   return (
     <AppShell>
-      <div className="mb-5">
-        <p className="text-[13px] text-[var(--text-secondary)]">
-          <Link href="/projects" className="hover:text-[var(--text-primary)]">
-            Projects
-          </Link>{" "}
-          / {project.key}
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">{project.name} planning</h1>
-        <nav className="mt-2 flex gap-2 text-[13px]">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            <Link href="/projects" className="hover:text-[var(--text-primary)]">
+              Projects
+            </Link>{" "}
+            / {project.key}
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+            {project.name} planning
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+            {sprint ? `${sprint.name} · ${sprint.state}` : "No sprint selected"}
+          </p>
+        </div>
+        <nav className="flex gap-2 text-[13px]">
           <Link
             href={`/projects/${id}/board`}
             className="rounded-[var(--radius-md)] px-3 py-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"

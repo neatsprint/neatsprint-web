@@ -1,14 +1,10 @@
 "use client";
 
-import { LogOut } from "lucide-react";
+import { LogOut, UserRound } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-export function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const first = parts[0] ?? "";
-  const second = parts[1] ?? "";
-  return ((first[0] ?? "") + (second[0] ?? "")).toUpperCase() || "?";
-}
+import { initials } from "@/lib/user";
 
 export function UserMenu({
   name,
@@ -22,7 +18,7 @@ export function UserMenu({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const itemRef = useRef<HTMLButtonElement>(null);
+  const itemRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -72,8 +68,17 @@ export function UserMenu({
             <p className="truncate text-[11px] text-[var(--text-tertiary)]">{email}</p>
           </div>
           <div className="p-1">
-            <button
+            <Link
               ref={itemRef}
+              href="/me"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 rounded-[var(--radius-md)] px-2 py-2 text-left text-[13px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            >
+              <UserRound size={15} />
+              Profile
+            </Link>
+            <button
               type="button"
               role="menuitem"
               onClick={onSignOut}

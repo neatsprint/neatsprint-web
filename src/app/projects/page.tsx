@@ -21,12 +21,20 @@ export default async function ProjectsPage() {
   const profile = await getProfile();
   if (!profile) redirect("/login");
   const token = await getAccessToken();
-  const response = await gatewayFetch("/tasks/projects", {}, token);
+  const canCreate = profile.permissions.includes("task:project:create");
+  // Linking teams needs task:project:edit, and the team list needs team:team:view.
+  const canLinkTeams = canCreate && profile.permissions.includes("task:project:edit");
+  const [response, teamsResponse] = await Promise.all([
+    gatewayFetch("/tasks/projects", {}, token),
+    canLinkTeams ? gatewayFetch("/teams", {}, token) : Promise.resolve(null),
+  ]);
   if (response.status === 401) redirect("/login");
   const projects = response.ok
     ? ((await response.json()) as { data: Project[] }).data
     : [];
-  const canCreate = profile.permissions.includes("task:project:create");
+  const teams = teamsResponse?.ok
+    ? ((await teamsResponse.json()) as { data: Array<{ id: string; name: string }> }).data
+    : [];
   const loadFailed = !response.ok;
 
   return (
@@ -39,7 +47,7 @@ export default async function ProjectsPage() {
             {loadFailed ? "Projects unavailable" : `${projects.length} active projects`}
           </p>
         </div>
-        {canCreate ? <CreateProjectForm /> : null}
+        {canCreate ? <CreateProjectForm teams={teams} canLinkTeams={canLinkTeams} /> : null}
       </div>
 
       {loadFailed ? (

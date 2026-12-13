@@ -187,6 +187,20 @@ test.describe("critical journeys", () => {
     ).toBeVisible();
   });
 
+  test("top bar avatar matches the Neat AI control and opens Profile", async ({ page }) => {
+    await signIn(page);
+
+    const ai = await page.getByRole("button", { name: "Neat AI" }).boundingBox();
+    const avatar = await page.getByRole("button", { name: /Account menu for/ }).boundingBox();
+    expect(avatar?.height).toBeCloseTo(ai?.height ?? 0, 1);
+    expect(avatar?.width).toBeCloseTo(avatar?.height ?? 0, 1);
+
+    await page.getByRole("button", { name: /Account menu for/ }).click();
+    await page.getByRole("menuitem", { name: "Profile" }).click();
+    await expect(page).toHaveURL(/\/me$/);
+    await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+  });
+
   test("create actions open the right-aligned drawers", async ({ page }) => {
     await signIn(page);
 
@@ -195,6 +209,9 @@ test.describe("critical journeys", () => {
     let dialog = page.getByRole("dialog", { name: "New project" });
     await expect(dialog.getByLabel("Name")).toBeVisible();
     await expect(dialog.getByLabel("Key")).toBeVisible();
+    await expect(dialog.getByLabel("Start date")).toBeVisible();
+    await expect(dialog.getByLabel("End date")).toBeVisible();
+    await expect(dialog.getByText("Teams", { exact: true })).toBeVisible();
     await expect(dialog.getByLabel("Description (optional)")).toBeVisible();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);

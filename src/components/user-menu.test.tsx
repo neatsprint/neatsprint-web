@@ -2,7 +2,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { initials, UserMenu } from "./user-menu";
+import { initials } from "@/lib/user";
+
+import { UserMenu } from "./user-menu";
 
 afterEach(cleanup);
 
@@ -25,6 +27,13 @@ describe("UserMenu", () => {
     expect(screen.getByText("Laksiri Fernando")).toBeTruthy();
     expect(screen.getByText("laksiri@example.com")).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeTruthy();
+  });
+
+  it("offers the profile page before sign out", () => {
+    render(<UserMenu name="Laksiri Fernando" email="laksiri@example.com" onSignOut={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Account menu for Laksiri Fernando" }));
+    const profile = screen.getByRole("menuitem", { name: "Profile" });
+    expect(profile.getAttribute("href")).toBe("/me");
   });
 
   it("calls onSignOut from the menu item", () => {

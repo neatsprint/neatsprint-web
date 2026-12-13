@@ -17,7 +17,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     name?: string;
     key?: string;
-    description?: string;
+    description?: string | null;
+    start_date?: string | null;
+    end_date?: string | null;
   };
   if (!body.name || !body.key) {
     return NextResponse.json({ code: "validation_failed" }, { status: 422 });
@@ -30,6 +32,8 @@ export async function POST(request: Request) {
         name: body.name,
         key: body.key.toUpperCase(),
         description: body.description ?? null,
+        start_date: body.start_date ?? null,
+        end_date: body.end_date ?? null,
       }),
     },
     token,

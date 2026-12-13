@@ -157,6 +157,8 @@ export function BacklogClient({
   const [newPriority, setNewPriority] = useState<(typeof PRIORITIES)[number]>("MEDIUM");
   const [newEstimate, setNewEstimate] = useState("");
   const [newDescription, setNewDescription] = useState("");
+  const [newAssignee, setNewAssignee] = useState("");
+  const [newSprint, setNewSprint] = useState("");
 
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
   const cancelEdit = useRef(false);
@@ -269,6 +271,8 @@ export function BacklogClient({
     setNewPriority("MEDIUM");
     setNewEstimate("");
     setNewDescription("");
+    setNewAssignee("");
+    setNewSprint("");
     setCreateError(null);
     setCreating(true);
   }
@@ -293,6 +297,8 @@ export function BacklogClient({
         priority: newPriority,
         estimate_points: estimate,
         description: newDescription.trim() || null,
+        assignee_id: newAssignee || null,
+        sprint_id: newSprint || null,
       }),
     }).catch(() => null);
     setSaving(false);
@@ -1076,6 +1082,54 @@ export function BacklogClient({
                   {PRIORITIES.map((priority) => (
                     <option key={priority} value={priority}>
                       {priority}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {canAssign ? (
+                <div>
+                  <label
+                    htmlFor="new-item-assignee"
+                    className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]"
+                  >
+                    Assignee
+                  </label>
+                  <select
+                    id="new-item-assignee"
+                    value={newAssignee}
+                    onChange={(event) => setNewAssignee(event.target.value)}
+                    className={cn(CONTROL, "w-full")}
+                  >
+                    <option value="">Unassigned</option>
+                    {activeUsers.map((user) => (
+                      <option key={user.id} value={user.id}>
+                        {user.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+              <div className={canAssign ? undefined : "col-span-2"}>
+                <label
+                  htmlFor="new-item-sprint"
+                  className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]"
+                >
+                  Sprint
+                </label>
+                <select
+                  id="new-item-sprint"
+                  value={newSprint}
+                  onChange={(event) => setNewSprint(event.target.value)}
+                  className={cn(CONTROL, "w-full")}
+                >
+                  <option value="">Backlog</option>
+                  {sprints.map((sprint) => (
+                    <option key={sprint.id} value={sprint.id}>
+                      {sprint.name}
+                      {sprint.state === "COMPLETED" ? " (completed)" : ""}
                     </option>
                   ))}
                 </select>
