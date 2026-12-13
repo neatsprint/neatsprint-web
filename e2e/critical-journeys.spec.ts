@@ -216,6 +216,26 @@ test.describe("critical journeys", () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  test("owner creates a project from the drawer", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/projects");
+
+    const suffix = Date.now().toString(36).slice(-5).toUpperCase();
+    const key = `E2E${suffix}`;
+    const name = `E2E project ${suffix}`;
+
+    await page.getByRole("button", { name: "New project" }).click();
+    const dialog = page.getByRole("dialog", { name: "New project" });
+    await dialog.getByLabel("Name").fill(name);
+    await dialog.getByLabel("Key").fill(key);
+    await dialog.getByRole("button", { name: "Create project" }).click();
+
+    await expect(page.getByText("Project created")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+  });
+
   test("a supervisor approves a per-segment idle period", async ({ page, request }) => {
     const member = await apiLogin(request, MEMBER.email);
     const auth = { Authorization: `Bearer ${member.access_token}` };
