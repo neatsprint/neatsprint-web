@@ -150,13 +150,19 @@ describe("BacklogClient", () => {
     fireEvent.change(screen.getByLabelText("Title"), {
       target: { value: "New task" },
     });
+    fireEvent.change(screen.getByLabelText("Assignee"), { target: { value: "u1" } });
+    fireEvent.change(screen.getByLabelText("Sprint"), { target: { value: "s1" } });
     fireEvent.click(screen.getByRole("button", { name: "Create item" }));
 
     await waitFor(() => expect(screen.getByText("New task")).toBeTruthy());
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/session/projects/p1/backlog",
-      expect.objectContaining({ method: "POST" }),
+    const call = (fetchMock.mock.calls as [string, RequestInit][]).find(
+      ([url]) => url === "/api/session/projects/p1/backlog",
     );
+    expect(call?.[1].method).toBe("POST");
+    expect(JSON.parse(String(call?.[1].body))).toMatchObject({
+      assignee_id: "u1",
+      sprint_id: "s1",
+    });
   });
 
   it("shows the empty-backlog state", () => {

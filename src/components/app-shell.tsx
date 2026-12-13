@@ -272,9 +272,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             alt=""
             width={28}
             height={28}
-            className="size-7 rounded-[var(--radius-md)]"
+            className="size-7 shrink-0 rounded-[var(--radius-md)]"
           />
-          <span className="text-[15px] font-semibold tracking-tight">NeatSprint</span>
+          <div className="flex min-w-0 flex-col">
+            <span className="whitespace-nowrap text-[25px] font-semibold leading-none tracking-[-0.01em]">
+              NeatSprint
+            </span>
+            {/* The wordmark is 25 px so its rendered width matches this 8 px tagline
+                (UI_UX_DESIGN.md 2.1); justify-between keeps both edges aligned exactly. */}
+            <span
+              aria-label="AI-powered enterprise agile"
+              className="mt-1.5 flex w-full justify-between whitespace-nowrap text-[8px] uppercase leading-none text-[var(--text-tertiary)]"
+            >
+              <span aria-hidden="true">AI-powered</span>
+              <span aria-hidden="true">enterprise</span>
+              <span aria-hidden="true">agile</span>
+            </span>
+          </div>
         </div>
 
         <nav aria-label="Main" className="flex-1 space-y-6 overflow-y-auto p-3">
@@ -346,7 +360,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => setAiOpen(true)}
                 aria-haspopup="dialog"
                 aria-expanded={aiOpen}
-                className="hidden items-center gap-1.5 rounded-full border bg-[var(--primary-100)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--primary-700)] shadow-sm transition-colors hover:bg-[var(--primary-600)] hover:text-white sm:flex"
+                className="hidden h-8 items-center gap-1.5 rounded-full border bg-[var(--primary-100)] px-3.5 text-[12px] font-semibold text-[var(--primary-700)] shadow-sm transition-colors hover:bg-[var(--primary-600)] hover:text-white sm:flex"
                 // Tailwind v4 treats an arbitrary border-colour as a width, so the accent border is
                 // set inline where the token is unambiguous.
                 style={{ borderColor: "var(--primary-600)" }}

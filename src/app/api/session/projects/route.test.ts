@@ -42,7 +42,13 @@ describe("projects BFF route", () => {
     );
 
     const response = await POST(
-      post({ name: "Authentication", key: "auth", description: "Sign-in" }),
+      post({
+        name: "Authentication",
+        key: "auth",
+        description: "Sign-in",
+        start_date: "2026-01-05",
+        end_date: "2026-03-27",
+      }),
     );
 
     expect(gatewayFetch).toHaveBeenCalledWith(
@@ -53,11 +59,28 @@ describe("projects BFF route", () => {
           name: "Authentication",
           key: "AUTH",
           description: "Sign-in",
+          start_date: "2026-01-05",
+          end_date: "2026-03-27",
         }),
       },
       "session-token",
     );
     expect(response.status).toBe(201);
+  });
+
+  it("sends nulls when the optional dates are omitted", async () => {
+    gatewayFetch.mockResolvedValue(new Response("{}", { status: 201 }));
+
+    await POST(post({ name: "Authentication", key: "AUTH" }));
+
+    const [, init] = gatewayFetch.mock.calls[0] as [string, RequestInit, string];
+    expect(JSON.parse(String(init.body))).toEqual({
+      name: "Authentication",
+      key: "AUTH",
+      description: null,
+      start_date: null,
+      end_date: null,
+    });
   });
 
   it("rejects a create without a name or key before calling the gateway", async () => {

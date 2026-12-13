@@ -113,15 +113,9 @@ export default async function DashboardPage() {
   return (
     <AppShell>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[13px] text-[var(--text-secondary)]">Your workspace</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            Good to see you, {profile.full_name.split(" ")[0]}
-          </h1>
-          <p className="mt-1 max-w-2xl text-[var(--text-secondary)]">
-            My day, sprint pulse and your privacy at a glance.
-          </p>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Welcome, {profile.full_name.split(" ")[0]}
+        </h1>
         <div className="flex gap-2">
           <Link href="/timesheet">
             <Button variant="secondary">
