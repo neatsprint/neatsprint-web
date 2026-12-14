@@ -10,7 +10,7 @@ import { formatDuration } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-type Row = { key: string; seconds: number };
+type Row = { key: string; seconds: number; tracked_seconds?: number };
 type Project = { id: string; key: string; name: string };
 type User = { id: string; full_name: string };
 
@@ -36,9 +36,16 @@ export default async function TimeReportPage({
   ]);
   const report = reportResponse.ok
     ? ((await reportResponse.json()) as {
-        data: { from: string; to: string; total_seconds: number; rows: Row[] };
+        data: {
+          from: string;
+          to: string;
+          total_seconds: number;
+          tracked_seconds?: number;
+          rows: Row[];
+        };
       }).data
-    : { from, to, total_seconds: 0, rows: [] };
+    : { from, to, total_seconds: 0, tracked_seconds: 0, rows: [] as Row[] };
+  const trackedSeconds = report.tracked_seconds ?? report.total_seconds;
   const projects: Project[] = projectsResponse.ok
     ? ((await projectsResponse.json()) as { data: Project[] }).data
     : [];
@@ -69,7 +76,12 @@ export default async function TimeReportPage({
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">Time report</h1>
         <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-          {formatDuration(report.total_seconds)} across {report.rows.length} buckets.
+          {formatDuration(report.total_seconds)} effective of {formatDuration(trackedSeconds)}{" "}
+          tracked across {report.rows.length} bucket{report.rows.length === 1 ? "" : "s"}.
+        </p>
+        <p className="mt-1 text-[12px] text-[var(--text-tertiary)]">
+          Idle time counts only when a supervisor approves it; pending or rejected idle is left
+          out.
         </p>
       </div>
 
@@ -157,7 +169,8 @@ export default async function TimeReportPage({
             label="Time report data"
             columns={[
               { key: "bucket", label: groupBy === "day" ? "Day" : groupBy === "project" ? "Project" : "Person" },
-              { key: "seconds", label: "Duration" },
+              { key: "seconds", label: "Effective" },
+              { key: "tracked", label: "Tracked" },
             ]}
           >
             <tbody className="divide-y">
@@ -165,6 +178,9 @@ export default async function TimeReportPage({
                 <tr key={row.key}>
                   <td className="px-3 py-2">{label(row.key)}</td>
                   <td className="px-3 py-2 tabular">{formatDuration(row.seconds)}</td>
+                  <td className="px-3 py-2 tabular text-[var(--text-secondary)]">
+                    {formatDuration(row.tracked_seconds ?? row.seconds)}
+                  </td>
                 </tr>
               ))}
             </tbody>
