@@ -43,8 +43,7 @@ export default async function TeamsPage() {
     <AppShell>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[13px] text-[var(--text-secondary)]">Team</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Teams</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Teams</h1>
           <p className="mt-1 text-[var(--text-secondary)]">
             {teams.length} teams · you are {profile.roles.join(", ")}
           </p>

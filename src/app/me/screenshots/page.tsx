@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import {
@@ -31,13 +30,7 @@ export default async function MyScreenshotsPage() {
   return (
     <AppShell>
       <div className="mb-5">
-        <p className="text-[13px] text-[var(--text-secondary)]">
-          <Link href="/" className="hover:text-[var(--text-primary)]">
-            Dashboard
-          </Link>{" "}
-          / My work
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">My screenshots</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">My screenshots</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-[var(--text-secondary)]">
           Captures stay private during the window. Delete anything you do not want to share;
           managers see a tombstone, never the image.

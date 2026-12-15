@@ -37,8 +37,7 @@ export default async function SecurityPage() {
   return (
     <AppShell>
       <div className="mb-6">
-        <p className="text-[13px] text-[var(--text-secondary)]">Account</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Security</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Security</h1>
         <p className="mt-1 text-[var(--text-secondary)]">
           Change your password and protect your account with an authenticator app.
         </p>

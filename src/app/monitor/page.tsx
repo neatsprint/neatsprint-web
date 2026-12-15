@@ -113,13 +113,7 @@ export default async function MonitoringPage({
   return (
     <AppShell>
       <div className="mb-5">
-        <p className="text-[13px] text-[var(--text-secondary)]">
-          <Link href="/teams" className="hover:text-[var(--text-primary)]">
-            Team
-          </Link>{" "}
-          / Monitoring
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Team monitoring</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Team monitoring</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-[var(--text-secondary)]">
           Only captures whose privacy window has closed are visible. Deleted captures show a
           tombstone. Every image view is written to the audit log.

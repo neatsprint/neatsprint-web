@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import {
@@ -174,13 +173,7 @@ export default async function TimesheetPage({
     <AppShell>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[13px] text-[var(--text-secondary)]">
-            <Link href="/" className="hover:text-[var(--text-primary)]">
-              Dashboard
-            </Link>{" "}
-            / My work
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Timesheet</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Timesheet</h1>
           <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
             {viewingSelf
               ? "Your tracked and manual time, Monday to Sunday."
