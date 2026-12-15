@@ -9,10 +9,13 @@ export type SessionProfile = {
   id: string;
   email: string;
   full_name: string;
+  first_name?: string;
+  last_name?: string;
   tenant_id: string;
   status: string;
   roles: string[];
   permissions: string[];
+  has_password?: boolean;
   mfa_required?: boolean;
   mfa_enrolled?: boolean;
 };

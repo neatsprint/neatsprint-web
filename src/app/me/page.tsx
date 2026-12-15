@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
+import { ProfileForm } from "@/app/me/profile-form";
 import { getProfile } from "@/lib/session";
 import { initials } from "@/lib/user";
 
@@ -24,6 +25,9 @@ const LINKS = [
 export default async function ProfilePage() {
   const profile = await getProfile();
   if (!profile) redirect("/login");
+  const nameParts = profile.full_name.trim().split(/\s+/);
+  const firstName = profile.first_name ?? nameParts[0] ?? "";
+  const lastName = profile.last_name ?? nameParts.slice(1).join(" ");
 
   return (
     <AppShell>
@@ -48,6 +52,8 @@ export default async function ProfilePage() {
             <p className="truncate text-[13px] text-[var(--text-secondary)]">{profile.email}</p>
           </div>
         </div>
+
+        <ProfileForm firstName={firstName} lastName={lastName} />
 
         <dl className="mt-5 grid gap-4 text-[13px] sm:grid-cols-2">
           <div>

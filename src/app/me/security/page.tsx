@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { MfaPanel } from "@/app/me/security/mfa-panel";
+import { PasswordPanel } from "@/app/me/security/password-panel";
 import { AppShell } from "@/components/app-shell";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
@@ -39,8 +40,7 @@ export default async function SecurityPage() {
         <p className="text-[13px] text-[var(--text-secondary)]">Account</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">Security</h1>
         <p className="mt-1 text-[var(--text-secondary)]">
-          Protect your account with an authenticator app. Signing in will then need a 6-digit
-          code as well as your password.
+          Change your password and protect your account with an authenticator app.
         </p>
       </div>
 
@@ -48,7 +48,10 @@ export default async function SecurityPage() {
         <InlineAlert>Multi-factor settings could not be loaded. Try refreshing the page.</InlineAlert>
       ) : null}
 
-      <MfaPanel status={status} email={profile.email} />
+      <div className="space-y-4">
+        <PasswordPanel hasPassword={profile.has_password !== false} />
+        <MfaPanel status={status} email={profile.email} />
+      </div>
     </AppShell>
   );
 }
