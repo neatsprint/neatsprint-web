@@ -6,9 +6,16 @@ import { ToastProvider } from "@/components/ui/toast";
 
 import { ProfileForm } from "./profile-form";
 
+const refresh = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh }),
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  refresh.mockReset();
 });
 
 function renderForm() {
@@ -34,6 +41,7 @@ describe("ProfileForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save name" }));
 
     await waitFor(() => expect(listener).toHaveBeenCalled());
+    expect(refresh).toHaveBeenCalled();
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/session/me");
     expect(init.method).toBe("PATCH");
