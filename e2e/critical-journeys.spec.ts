@@ -198,7 +198,7 @@ test.describe("critical journeys", () => {
     await page.getByRole("button", { name: /Account menu for/ }).click();
     await page.getByRole("menuitem", { name: "Profile" }).click();
     await expect(page).toHaveURL(/\/me$/);
-    await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Profile", exact: true })).toBeVisible();
   });
 
   test("create actions open the right-aligned drawers", async ({ page }) => {
