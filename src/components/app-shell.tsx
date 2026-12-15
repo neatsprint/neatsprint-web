@@ -202,11 +202,26 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [aiOpen, setAiOpen] = useState(false);
 
   useEffect(() => {
-    fetch("/api/session/me")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { data: ShellProfile } | null) => setProfile(payload?.data ?? null))
-      .catch(() => setProfile(null))
-      .finally(() => setLoaded(true));
+    let cancelled = false;
+    const load = () =>
+      fetch("/api/session/me")
+        .then((response) => (response.ok ? response.json() : null))
+        .then((payload: { data: ShellProfile } | null) => {
+          if (!cancelled) setProfile(payload?.data ?? null);
+        })
+        .catch(() => {
+          if (!cancelled) setProfile(null);
+        })
+        .finally(() => {
+          if (!cancelled) setLoaded(true);
+        });
+    void load();
+    const onProfileUpdated = () => void load();
+    window.addEventListener("ns:profile-updated", onProfileUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("ns:profile-updated", onProfileUpdated);
+    };
   }, []);
 
   useEffect(() => {
