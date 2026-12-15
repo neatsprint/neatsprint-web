@@ -107,13 +107,7 @@ export default async function AuditPage({
   return (
     <AppShell>
       <div className="mb-5">
-        <p className="text-[13px] text-[var(--text-secondary)]">
-          <Link href="/admin/settings" className="hover:text-[var(--text-primary)]">
-            Admin
-          </Link>{" "}
-          / Audit
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Audit log</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
         <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
           Append-only record of security and administration actions. {total} entries match.
         </p>
