@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2, Save } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ export function ProfileForm({
   lastName: string;
 }) {
   const toast = useToast();
+  const router = useRouter();
   const [firstName, setFirstName] = useState(initialFirst);
   const [lastName, setLastName] = useState(initialLast);
   const [pending, setPending] = useState(false);
@@ -62,6 +64,7 @@ export function ProfileForm({
       setLastName(payload.data.last_name ?? "");
     }
     window.dispatchEvent(new Event("ns:profile-updated"));
+    router.refresh();
     toast.success("Name updated");
   }
 
