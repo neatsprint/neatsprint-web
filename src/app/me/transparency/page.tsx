@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
@@ -62,13 +61,7 @@ export default async function TransparencyPage({
   return (
     <AppShell>
       <div className="mb-5">
-        <p className="text-[13px] text-[var(--text-secondary)]">
-          <Link href="/" className="hover:text-[var(--text-primary)]">
-            Dashboard
-          </Link>{" "}
-          / My work
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Transparency log</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Transparency log</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-[var(--text-secondary)]">
           Every capture, deletion and monitoring session that belongs to you. This view never
           includes images.

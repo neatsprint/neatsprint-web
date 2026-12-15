@@ -100,7 +100,7 @@ const REVIEW_CLASSES: Record<IdleReviewState, string> = {
 };
 
 /** Debounced, owner-only idle note (ADR-025 §8.3); totals do not change, so no refresh. */
-function IdleNoteEditor({ segment }: { segment: IdleSegment }) {
+export function IdleNoteEditor({ segment }: { segment: IdleSegment }) {
   const toast = useToast();
   const [value, setValue] = useState(segment.note ?? "");
   const [saving, setSaving] = useState(false);
@@ -160,7 +160,6 @@ function IdleNoteEditor({ segment }: { segment: IdleSegment }) {
         onBlur={flush}
         placeholder="Add a note"
         maxLength={500}
-        disabled={saving}
         className="h-7 w-full rounded-[var(--radius-sm)] border bg-[var(--bg-surface)] px-2 text-[11px]"
       />
       {saving ? (
@@ -366,8 +365,9 @@ export function TimesheetClient({
   async function exportCsv() {
     setExporting(true);
     setError(null);
+    const tzOffset = -new Date().getTimezoneOffset();
     const response = await fetch(
-      `/api/session/work/export?from=${weekStart}&to=${end}`,
+      `/api/session/work/export?from=${weekStart}&to=${end}&tz_offset=${tzOffset}`,
     ).catch(() => null);
     if (!response?.ok) {
       setError("The export could not be prepared.");

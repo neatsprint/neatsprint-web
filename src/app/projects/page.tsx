@@ -41,8 +41,7 @@ export default async function ProjectsPage() {
     <AppShell>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[13px] text-[var(--text-secondary)]">Work</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Projects</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
           <p className="mt-1 text-[var(--text-secondary)]">
             {loadFailed ? "Projects unavailable" : `${projects.length} active projects`}
           </p>
