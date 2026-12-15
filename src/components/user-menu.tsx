@@ -4,15 +4,17 @@ import { LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { initials } from "@/lib/user";
+import { Avatar } from "@/components/ui/avatar";
 
 export function UserMenu({
   name,
   email,
+  avatarSrc,
   onSignOut,
 }: {
   name: string;
   email: string;
+  avatarSrc?: string | null;
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -52,9 +54,9 @@ export function UserMenu({
         aria-label={`Account menu for ${name}`}
         title={email}
         onClick={() => setOpen((value) => !value)}
-        className="grid size-8 place-items-center rounded-full bg-[var(--primary-100)] text-[12px] font-semibold text-[var(--primary-700)] transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-600)]"
+        className="grid size-8 place-items-center overflow-hidden rounded-full bg-[var(--primary-100)] text-[12px] font-semibold text-[var(--primary-700)] transition hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-600)]"
       >
-        {initials(name)}
+        <Avatar name={name} src={avatarSrc} sizeClass="size-8 text-[12px]" />
       </button>
 
       {open ? (

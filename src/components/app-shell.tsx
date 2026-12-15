@@ -26,6 +26,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NeatAiDrawer } from "@/components/neat-ai-drawer";
 import { NotificationBell } from "@/components/notification-bell";
 import { LegalFooter } from "@/components/legal-footer";
+import { PrivacyNote } from "@/components/privacy-note";
 import { GlobalSearch } from "@/components/global-search";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ToastProvider } from "@/components/ui/toast";
@@ -176,6 +177,7 @@ type ShellProfile = {
   email: string;
   roles: string[];
   permissions: string[];
+  avatar_url?: string | null;
 };
 
 type ShellTimer = {
@@ -280,7 +282,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
-      <aside className="hidden w-60 shrink-0 flex-col border-r bg-[var(--bg-surface)] md:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r bg-[var(--bg-surface)] md:flex">
         <div className="flex h-14 items-center gap-2 border-b px-5">
           <Image
             src="/brand/neatsprint-icon.png"
@@ -321,16 +323,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
 
-        <div className="m-3 rounded-[var(--radius-lg)] border bg-[var(--bg-subtle)] p-3">
-          <p className="flex items-center gap-2 text-[13px] font-medium">
-            <ShieldCheck size={16} className="text-[var(--success-600)]" />
-            Privacy is on your side
-          </p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Screenshots pause when your timer stops. Review and delete them anytime within the
-            window.
-          </p>
-        </div>
+        <PrivacyNote />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -386,6 +379,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <UserMenu
                 name={profile.full_name}
                 email={profile.email}
+                avatarSrc={profile.avatar_url ? "/api/session/me/avatar" : null}
                 onSignOut={() => void signOut()}
               />
             </div>

@@ -16,7 +16,8 @@ const nextConfig: NextConfig = {
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), payment=()",
+            // Camera is allowed for our own origin only, for the profile-picture capture dialog.
+            value: "camera=(self), microphone=(), geolocation=(), payment=()",
           },
           {
             key: "Content-Security-Policy",
@@ -25,7 +26,7 @@ const nextConfig: NextConfig = {
               "img-src 'self' data: blob: http://localhost:9000 http://localhost:9100",
               "style-src 'self' 'unsafe-inline' https://accounts.google.com",
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com/gsi/client https://challenges.cloudflare.com",
-              "connect-src 'self' http://localhost:8000 http://localhost:8100 https://accounts.google.com https://challenges.cloudflare.com ws://localhost:3000 ws://localhost:8000 ws://localhost:8100",
+              "connect-src 'self' http://localhost:8000 http://localhost:8100 http://localhost:9000 http://localhost:9100 https://accounts.google.com https://challenges.cloudflare.com ws://localhost:3000 ws://localhost:8000 ws://localhost:8100",
               "frame-src 'self' https://accounts.google.com/gsi/ https://challenges.cloudflare.com",
               "frame-ancestors 'none'",
               "base-uri 'self'",
