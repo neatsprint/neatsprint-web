@@ -44,8 +44,7 @@ export default async function RolesPage() {
   return (
     <AppShell>
       <div className="mb-6">
-        <p className="text-[13px] text-[var(--text-secondary)]">Administration</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Roles & permissions</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Roles & permissions</h1>
         <p className="mt-1 text-[var(--text-secondary)]">
           System roles are immutable in MVP. Effective permissions are additive across roles.
         </p>

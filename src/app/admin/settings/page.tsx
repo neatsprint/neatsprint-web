@@ -74,8 +74,7 @@ export default async function SettingsPage() {
   return (
     <AppShell>
       <div className="mb-6">
-        <p className="text-[13px] text-[var(--text-secondary)]">Administration</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Tenant settings</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Tenant settings</h1>
         <p className="mt-1 text-[var(--text-secondary)]">
           {tenant.name} · {tenant.plan_code} plan
         </p>

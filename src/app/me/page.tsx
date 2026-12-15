@@ -2,9 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/app-shell";
+import { ProfileAvatar } from "@/app/me/profile-avatar";
 import { ProfileForm } from "@/app/me/profile-form";
 import { getProfile } from "@/lib/session";
-import { initials } from "@/lib/user";
 
 export const dynamic = "force-dynamic";
 
@@ -32,26 +32,18 @@ export default async function ProfilePage() {
   return (
     <AppShell>
       <div className="mb-6">
-        <p className="text-[13px] text-[var(--text-secondary)]">Account</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Profile</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
         <p className="mt-1 text-[var(--text-secondary)]">
           Your name, sign-in email and the roles you hold in this workspace.
         </p>
       </div>
 
       <section className="max-w-2xl rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-e1)]">
-        <div className="flex items-center gap-4">
-          <span
-            aria-hidden="true"
-            className="grid size-12 shrink-0 place-items-center rounded-full bg-[var(--primary-100)] text-sm font-semibold text-[var(--primary-700)]"
-          >
-            {initials(profile.full_name)}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-base font-semibold">{profile.full_name}</p>
-            <p className="truncate text-[13px] text-[var(--text-secondary)]">{profile.email}</p>
-          </div>
-        </div>
+        <ProfileAvatar
+          name={profile.full_name}
+          email={profile.email}
+          hasAvatar={Boolean(profile.avatar_url)}
+        />
 
         <ProfileForm firstName={firstName} lastName={lastName} />
 

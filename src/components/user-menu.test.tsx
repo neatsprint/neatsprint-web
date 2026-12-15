@@ -16,6 +16,22 @@ describe("UserMenu", () => {
     );
   });
 
+  it("shows the profile picture instead of initials once one is set", () => {
+    const { container } = render(
+      <UserMenu
+        name="Laksiri Fernando"
+        email="laksiri@example.com"
+        avatarSrc="/api/session/me/avatar"
+        onSignOut={() => {}}
+      />,
+    );
+    const image = container.querySelector("img");
+    expect(image?.getAttribute("src")).toBe("/api/session/me/avatar");
+    expect(screen.getByRole("button", { name: "Account menu for Laksiri Fernando" }).textContent).toBe(
+      "",
+    );
+  });
+
   it("keeps the name and sign out hidden until the avatar is clicked", () => {
     render(<UserMenu name="Laksiri Fernando" email="laksiri@example.com" onSignOut={() => {}} />);
     expect(screen.queryByRole("menu")).toBeNull();

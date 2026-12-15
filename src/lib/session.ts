@@ -18,6 +18,7 @@ export type SessionProfile = {
   has_password?: boolean;
   mfa_required?: boolean;
   mfa_enrolled?: boolean;
+  avatar_url?: string | null;
 };
 
 export function internalApiBase(): string {

@@ -49,8 +49,7 @@ export default async function ReportsHubPage() {
   return (
     <AppShell>
       <div className="mb-6">
-        <p className="text-[13px] text-[var(--text-secondary)]">Insights</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Reports</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-[var(--text-secondary)]">
           Operational answers from the report read models. Every chart has a data table and CSV
           export where permitted.
