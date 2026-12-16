@@ -11,7 +11,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { useToast } from "@/components/ui/toast";
-import { formatDate, formatWeekday, formatWeekRange, isToday } from "@/lib/dates";
+import { dayKey, formatDate, formatWeekday, formatWeekRange, isToday } from "@/lib/dates";
 import { addDays, isoDate } from "@/lib/week";
 import { cn, formatDuration } from "@/lib/utils";
 
@@ -271,7 +271,7 @@ export function TimesheetClient({
       (defaultSprint ? items.filter((item) => item.sprint_id === defaultSprint) : items)[0]?.id ??
         "",
     );
-    setDate(weekStart);
+    setDate(dayKey(new Date()));
     setStartTime("09:00");
     setEndTime("10:00");
     setComment("");

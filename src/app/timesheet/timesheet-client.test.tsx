@@ -4,7 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@/components/ui/toast";
 
-import { IdleNoteEditor, type IdleSegment } from "./timesheet-client";
+import { IdleNoteEditor, TimesheetClient, type IdleSegment } from "./timesheet-client";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
 
 const SEGMENT: IdleSegment = {
   id: "01a27400-0000-7000-8000-000000000001",
@@ -58,5 +62,44 @@ describe("IdleNoteEditor", () => {
     });
     await waitFor(() => expect(screen.queryByText("Saving…")).toBeNull());
     expect(screen.getByPlaceholderText("Add a note")).toBeTruthy();
+  });
+});
+
+describe("TimesheetClient log-time drawer", () => {
+  it("defaults the date of a new entry to today, not the start of the viewed week", () => {
+    const weekStart = "2026-12-07";
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(`${weekStart}T00:00:00Z`);
+      date.setUTCDate(date.getUTCDate() + index);
+      return date.toISOString().slice(0, 10);
+    });
+    render(
+      <ToastProvider>
+        <TimesheetClient
+          weekStart={weekStart}
+          days={days}
+          entries={[]}
+          items={[]}
+          sprints={[]}
+          allowWithoutSprint
+          currentUserId="user-1"
+          canSelectUser={false}
+          canReviewIdle={false}
+          users={[]}
+          selectedUserId="user-1"
+          canWrite
+          canExport={false}
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Log time" })[0]!);
+
+    const dateInput = screen.getByLabelText("Date") as HTMLInputElement;
+    const today = new Date();
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const expected = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    expect(dateInput.value).toBe(expected);
+    expect(dateInput.value).not.toBe(weekStart);
   });
 });
