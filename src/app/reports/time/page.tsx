@@ -10,7 +10,13 @@ import { formatDuration } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-type Row = { key: string; seconds: number; tracked_seconds?: number };
+type Row = {
+  key: string;
+  seconds: number;
+  tracked_seconds?: number;
+  verified_seconds?: number;
+  unverified_seconds?: number;
+};
 type Project = { id: string; key: string; name: string };
 type User = { id: string; full_name: string };
 
@@ -41,11 +47,23 @@ export default async function TimeReportPage({
           to: string;
           total_seconds: number;
           tracked_seconds?: number;
+          verified_seconds?: number;
+          unverified_seconds?: number;
           rows: Row[];
         };
       }).data
-    : { from, to, total_seconds: 0, tracked_seconds: 0, rows: [] as Row[] };
+    : {
+        from,
+        to,
+        total_seconds: 0,
+        tracked_seconds: 0,
+        verified_seconds: 0,
+        unverified_seconds: 0,
+        rows: [] as Row[],
+      };
   const trackedSeconds = report.tracked_seconds ?? report.total_seconds;
+  const verifiedSeconds = report.verified_seconds ?? 0;
+  const unverifiedSeconds = report.unverified_seconds ?? 0;
   const projects: Project[] = projectsResponse.ok
     ? ((await projectsResponse.json()) as { data: Project[] }).data
     : [];
@@ -81,7 +99,8 @@ export default async function TimeReportPage({
         </p>
         <p className="mt-1 text-[12px] text-[var(--text-tertiary)]">
           Idle time counts only when a supervisor approves it; pending or rejected idle is left
-          out.
+          out. {formatDuration(verifiedSeconds)} verified, {formatDuration(unverifiedSeconds)}{" "}
+          unverified.
         </p>
       </div>
 
@@ -171,6 +190,8 @@ export default async function TimeReportPage({
               { key: "bucket", label: groupBy === "day" ? "Day" : groupBy === "project" ? "Project" : "Person" },
               { key: "seconds", label: "Effective" },
               { key: "tracked", label: "Tracked" },
+              { key: "verified", label: "Verified" },
+              { key: "unverified", label: "Unverified" },
             ]}
           >
             <tbody className="divide-y">
@@ -180,6 +201,12 @@ export default async function TimeReportPage({
                   <td className="px-3 py-2 tabular">{formatDuration(row.seconds)}</td>
                   <td className="px-3 py-2 tabular text-[var(--text-secondary)]">
                     {formatDuration(row.tracked_seconds ?? row.seconds)}
+                  </td>
+                  <td className="px-3 py-2 tabular text-[var(--success-600)]">
+                    {formatDuration(row.verified_seconds ?? 0)}
+                  </td>
+                  <td className="px-3 py-2 tabular text-[var(--text-secondary)]">
+                    {formatDuration(row.unverified_seconds ?? 0)}
                   </td>
                 </tr>
               ))}
