@@ -110,6 +110,12 @@ const nav: Array<{ section: string; items: NavItem[] }> = [
       },
       { label: "Roles", href: "/admin/roles", icon: ShieldCheck, requires: ["core:role:read"] },
       {
+        label: "Devices",
+        href: "/admin/devices",
+        icon: ShieldCheck,
+        requires: ["monitor:device:manage"],
+      },
+      {
         label: "Integrations",
         href: "/admin/integrations",
         icon: Webhook,

@@ -17,6 +17,8 @@ export type SettingsValues = {
   aggregation_threshold: number;
   allow_time_without_sprint: boolean;
   idle_threshold_minutes: number;
+  min_agent_version: string | null;
+  enforce_agent_version: boolean;
 };
 
 export function SettingsForm({
@@ -213,7 +215,24 @@ export function SettingsForm({
           />
           <span className="mt-1 block text-xs font-normal text-[var(--text-tertiary)]">
             Inactivity shorter than this counts as work. A longer idle period is logged
-            separately with an “IDLE at” marker.
+            separately with a “IDLE at” marker.
+          </span>
+        </label>
+        <label className="text-[13px] font-medium">
+          Minimum desktop agent version
+          <input
+            className="mt-1 h-10 w-full rounded-[var(--radius-md)] border px-3 font-normal"
+            placeholder="e.g. 1.2.0 (leave empty to turn off)"
+            value={values.min_agent_version ?? ""}
+            disabled={!canEdit}
+            onChange={(event) => {
+              const next = event.target.value.trim();
+              update("min_agent_version", next === "" ? null : next);
+            }}
+          />
+          <span className="mt-1 block text-xs font-normal text-[var(--text-tertiary)]">
+            Agents below this version are recorded on the Devices page. The platform floor can
+            raise this minimum but never lower it.
           </span>
         </label>
       </div>
@@ -230,6 +249,24 @@ export function SettingsForm({
           Allow logging time without a sprint
           <span className="mt-1 block text-xs font-normal text-[var(--text-tertiary)]">
             When off, every time entry must be assigned to a sprint.
+          </span>
+        </span>
+      </label>
+
+      <label className="flex items-start gap-3 text-[13px] font-medium">
+        <input
+          type="checkbox"
+          className="mt-1 h-4 w-4"
+          checked={values.enforce_agent_version}
+          disabled={!canEdit}
+          onChange={(event) => update("enforce_agent_version", event.target.checked)}
+        />
+        <span>
+          Enforce minimum desktop agent version
+          <span className="mt-1 block text-xs font-normal text-[var(--text-tertiary)]">
+            Off is log-only: below-minimum agents keep working and are recorded on the Devices
+            page. On, blocked agents receive 426 agent_upgrade_required on session start,
+            heartbeat and sync. The platform floor is always enforced.
           </span>
         </span>
       </label>
