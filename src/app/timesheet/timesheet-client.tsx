@@ -49,6 +49,8 @@ export type TimesheetEntry = {
   source: string;
   comment: string | null;
   client_id: string;
+  verification_state?: "VERIFIED" | "UNVERIFIED";
+  verification_reasons?: string[];
 };
 
 export type TimesheetUser = {
@@ -528,6 +530,25 @@ export function TimesheetClient({
                           {localTime(entry.started_at)}–{localTime(entry.ended_at)} ·{" "}
                           {formatDuration(entry.duration_seconds)}
                         </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span
+                            className={cn(
+                              "inline-flex items-center rounded-full border px-1.5 py-0.5 font-medium",
+                              entry.verification_state === "VERIFIED"
+                                ? "text-[var(--success-600)]"
+                                : "text-[var(--warning-500)]",
+                            )}
+                          >
+                            {entry.verification_state === "VERIFIED" ? "Verified" : "Unverified"}
+                          </span>
+                          {entry.verification_state !== "VERIFIED" &&
+                          entry.verification_reasons &&
+                          entry.verification_reasons.length > 0 ? (
+                            <span className="text-[var(--text-tertiary)]">
+                              {entry.verification_reasons.join(", ")}
+                            </span>
+                          ) : null}
+                        </div>
                         {entry.idle_segments.length > 0 ? (
                           <div className="mt-1.5 space-y-1.5">
                             {entry.idle_segments.map((segment) => {
