@@ -23,6 +23,25 @@ type Deletion = {
   embedding_confirmed_deleted: boolean;
 };
 
+type CaptureGap = {
+  id: string;
+  lease_id: string;
+  device_id: string;
+  slot_index: number;
+  slot_time: string;
+  reason: string;
+};
+
+type CaptureDeletion = {
+  id: string;
+  lease_id: string;
+  slot_index: number;
+  slot_time: string;
+  deleted_at: string;
+  request_source: string;
+  blob_confirmed_deleted: boolean;
+};
+
 type Session = {
   id: string;
   state: string;
@@ -54,17 +73,25 @@ export default async function TransparencyPage({
   if (response.status === 401) redirect("/login");
   const payload = response.ok
     ? ((await response.json()) as {
-        data: { captures: Capture[]; deletions: Deletion[]; sessions: Session[] };
+        data: {
+          captures: Capture[];
+          deletions: Deletion[];
+          sessions: Session[];
+          capture_gaps?: CaptureGap[];
+          capture_deletions?: CaptureDeletion[];
+        };
       }).data
     : { captures: [], deletions: [], sessions: [] };
+  const gaps = payload.capture_gaps ?? [];
+  const captureDeletions = payload.capture_deletions ?? [];
 
   return (
     <AppShell>
       <div className="mb-5">
         <h1 className="text-2xl font-semibold tracking-tight">Transparency log</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-[var(--text-secondary)]">
-          Every capture, deletion and monitoring session that belongs to you. This view never
-          includes images.
+          Every capture, deletion, expected-slot gap and monitoring session that belongs to you.
+          This view never includes images.
         </p>
       </div>
 
@@ -97,7 +124,7 @@ export default async function TransparencyPage({
 
       {!response.ok ? <InlineAlert>The transparency log could not be loaded.</InlineAlert> : null}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <section className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4">
           <h2 className="text-base font-semibold">Captures</h2>
           {payload.captures.length === 0 ? (
@@ -123,6 +150,58 @@ export default async function TransparencyPage({
         </section>
 
         <section className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4">
+          <h2 className="text-base font-semibold">Capture gaps</h2>
+          {gaps.length === 0 ? (
+            <p className="mt-2 text-[13px] text-[var(--text-tertiary)]">
+              No missed expected captures.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {gaps.map((gap) => (
+                <li
+                  key={gap.id}
+                  className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-2 text-[12px]"
+                >
+                  <p className="font-medium">
+                    Expected {new Date(gap.slot_time).toLocaleString()}
+                  </p>
+                  <p className="mt-0.5 text-[var(--text-secondary)]">
+                    Slot {gap.slot_index + 1} · no capture or deletion intent recorded
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4">
+          <h2 className="text-base font-semibold">Deletion intents</h2>
+          {captureDeletions.length === 0 ? (
+            <p className="mt-2 text-[13px] text-[var(--text-tertiary)]">
+              No capture deletion intents.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {captureDeletions.map((deletion) => (
+                <li
+                  key={deletion.id}
+                  className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-2 text-[12px]"
+                >
+                  <p className="font-medium">
+                    Slot {deletion.slot_index + 1} ·{" "}
+                    {new Date(deletion.deleted_at).toLocaleString()}
+                  </p>
+                  <p className="mt-0.5 text-[var(--text-secondary)]">
+                    {deletion.request_source} · content{" "}
+                    {deletion.blob_confirmed_deleted ? "destroyed" : "pending"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4">
           <h2 className="text-base font-semibold">Deletions</h2>
           {payload.deletions.length === 0 ? (
             <p className="mt-2 text-[13px] text-[var(--text-tertiary)]">No deletions.</p>
@@ -137,7 +216,8 @@ export default async function TransparencyPage({
                     {new Date(deletion.deleted_at).toLocaleString()}
                   </p>
                   <p className="mt-0.5 text-[var(--text-secondary)]">
-                    {deletion.request_source} · blob {deletion.blob_confirmed_deleted ? "gone" : "pending"}
+                    {deletion.request_source} · blob{" "}
+                    {deletion.blob_confirmed_deleted ? "gone" : "pending"}
                   </p>
                 </li>
               ))}
@@ -174,7 +254,9 @@ export default async function TransparencyPage({
 
       {payload.captures.length === 0 &&
       payload.deletions.length === 0 &&
-      payload.sessions.length === 0 ? (
+      payload.sessions.length === 0 &&
+      gaps.length === 0 &&
+      captureDeletions.length === 0 ? (
         <EmptyState
           className="mt-4"
           title="Nothing in this range"
