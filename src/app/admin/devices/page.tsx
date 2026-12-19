@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { formatDateTime } from "@/lib/dates";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
+import { getTenantTimeZone } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -92,13 +93,14 @@ export default async function DevicesPage({
   if (statusFilter) query.set("status", statusFilter);
 
   const queryString = query.toString();
-  const [response, usersResponse] = await Promise.all([
+  const [response, usersResponse, timeZone] = await Promise.all([
     gatewayFetch(
       `/monitor/admin/devices${queryString ? `?${queryString}` : ""}`,
       {},
       token,
     ),
     gatewayFetch("/iam/users?per_page=200", {}, token),
+    getTenantTimeZone(token),
   ]);
   if (response.status === 401) redirect("/login");
 
@@ -126,7 +128,7 @@ export default async function DevicesPage({
           Desktop agents in this workspace with their reported version, last heartbeat, agent
           version policy state and recent capture gaps or deletion intents. Versions are
           self-reported; pair this with signed releases and the managed-device tier for stronger
-          assurance.
+          assurance. Times are shown in {timeZone}.
         </p>
       </div>
 
@@ -261,13 +263,13 @@ export default async function DevicesPage({
                   </td>
                   <td className="px-3 py-2 text-[12px] text-[var(--text-secondary)]">
                     {device.last_heartbeat_at ? (
-                      formatDateTime(device.last_heartbeat_at)
+                      formatDateTime(device.last_heartbeat_at, { timeZone })
                     ) : (
                       <span className="text-[var(--text-tertiary)]">No heartbeat yet</span>
                     )}
                     {device.last_seen_at ? (
                       <span className="block text-[11px] text-[var(--text-tertiary)]">
-                        Seen {formatDateTime(device.last_seen_at)}
+                        Seen {formatDateTime(device.last_seen_at, { timeZone })}
                       </span>
                     ) : null}
                   </td>
@@ -277,7 +279,7 @@ export default async function DevicesPage({
                     </span>
                     {device.policy_checked_at ? (
                       <span className="block text-[11px] text-[var(--text-tertiary)]">
-                        Checked {formatDateTime(device.policy_checked_at)}
+                        Checked {formatDateTime(device.policy_checked_at, { timeZone })}
                       </span>
                     ) : null}
                   </td>
@@ -292,13 +294,13 @@ export default async function DevicesPage({
                     </span>
                     {device.recent_gaps[0] ? (
                       <span className="block text-[11px] text-[var(--text-tertiary)]">
-                        Last gap {formatDateTime(device.recent_gaps[0].slot_time)} - slot{" "}
+                        Last gap {formatDateTime(device.recent_gaps[0].slot_time, { timeZone })} - slot{" "}
                         {device.recent_gaps[0].slot_index + 1}
                       </span>
                     ) : null}
                     {device.recent_deletions[0] ? (
                       <span className="block text-[11px] text-[var(--text-tertiary)]">
-                        Last deletion {formatDateTime(device.recent_deletions[0].deleted_at)} -{" "}
+                        Last deletion {formatDateTime(device.recent_deletions[0].deleted_at, { timeZone })} -{" "}
                         {device.recent_deletions[0].request_source}
                       </span>
                     ) : null}

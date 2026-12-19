@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatDateTime } from "@/lib/dates";
+import { formatDateTime, isoDayInTimeZone, shiftIsoDay } from "@/lib/dates";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
+import { getTenantTimeZone } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -56,10 +57,10 @@ export default async function AuditPage({
   if (!profile.permissions.includes("report:audit:view")) redirect("/admin/settings");
   const token = await getAccessToken();
   const params = await searchParams;
-  const today = new Date().toISOString().slice(0, 10);
-  const from =
-    params.from ?? new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+  const timeZone = await getTenantTimeZone(token);
+  const today = isoDayInTimeZone(new Date(), timeZone);
   const to = params.to ?? today;
+  const from = params.from ?? shiftIsoDay(to, -6);
   const action = params.action ?? "";
   const actor = params.actor ?? "";
   const targetType = params.target_type ?? "";
@@ -110,6 +111,7 @@ export default async function AuditPage({
         <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
         <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
           Append-only record of security and administration actions. {total} entries match.
+          Times are shown in {timeZone}.
         </p>
       </div>
 
@@ -215,7 +217,7 @@ export default async function AuditPage({
                 return (
                   <tr key={row.id}>
                     <td className="px-3 py-2 text-[12px] text-[var(--text-secondary)]">
-                      {formatDateTime(row.created_at)}
+                      {formatDateTime(row.created_at, { timeZone })}
                     </td>
                     <td className="mono px-3 py-2 text-[12px] font-medium">{row.action}</td>
                     <td className="px-3 py-2 text-[12px]">

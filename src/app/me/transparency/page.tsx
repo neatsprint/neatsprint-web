@@ -3,7 +3,14 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import {
+  formatDateTime,
+  formatTime,
+  isoDayInTimeZone,
+  shiftIsoDay,
+} from "@/lib/dates";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
+import { getTenantTimeZone } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -49,10 +56,6 @@ type Session = {
   ended_at: string | null;
 };
 
-function isoDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 export default async function TransparencyPage({
   searchParams,
 }: {
@@ -62,9 +65,10 @@ export default async function TransparencyPage({
   if (!profile) redirect("/login");
   const token = await getAccessToken();
   const params = await searchParams;
+  const timeZone = await getTenantTimeZone(token);
   const today = new Date();
-  const to = params.to ?? isoDay(today);
-  const from = params.from ?? isoDay(new Date(today.getTime() - 6 * 86_400_000));
+  const to = params.to ?? isoDayInTimeZone(today, timeZone);
+  const from = params.from ?? shiftIsoDay(to, -6);
   const response = await gatewayFetch(
     `/monitor/transparency?from=${from}&to=${to}`,
     {},
@@ -91,7 +95,7 @@ export default async function TransparencyPage({
         <h1 className="text-2xl font-semibold tracking-tight">Transparency log</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-[var(--text-secondary)]">
           Every capture, deletion, expected-slot gap and monitoring session that belongs to you.
-          This view never includes images.
+          This view never includes images. Times are shown in {timeZone}.
         </p>
       </div>
 
@@ -136,11 +140,13 @@ export default async function TransparencyPage({
                   key={capture.id}
                   className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-2 text-[12px]"
                 >
-                  <p className="font-medium">{new Date(capture.captured_at).toLocaleString()}</p>
+                  <p className="font-medium">
+                    {formatDateTime(capture.captured_at, { timeZone })}
+                  </p>
                   <p className="mt-0.5 text-[var(--text-secondary)]">
                     {capture.state}
                     {capture.deleted_at
-                      ? ` · deleted ${new Date(capture.deleted_at).toLocaleString()}`
+                      ? ` · deleted ${formatDateTime(capture.deleted_at, { timeZone })}`
                       : ""}
                   </p>
                 </li>
@@ -163,7 +169,7 @@ export default async function TransparencyPage({
                   className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-2 text-[12px]"
                 >
                   <p className="font-medium">
-                    Expected {new Date(gap.slot_time).toLocaleString()}
+                    Expected {formatDateTime(gap.slot_time, { timeZone })}
                   </p>
                   <p className="mt-0.5 text-[var(--text-secondary)]">
                     Slot {gap.slot_index + 1} · no capture or deletion intent recorded
@@ -189,7 +195,7 @@ export default async function TransparencyPage({
                 >
                   <p className="font-medium">
                     Slot {deletion.slot_index + 1} ·{" "}
-                    {new Date(deletion.deleted_at).toLocaleString()}
+                    {formatDateTime(deletion.deleted_at, { timeZone })}
                   </p>
                   <p className="mt-0.5 text-[var(--text-secondary)]">
                     {deletion.request_source} · content{" "}
@@ -213,7 +219,7 @@ export default async function TransparencyPage({
                   className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-2 text-[12px]"
                 >
                   <p className="font-medium">
-                    {new Date(deletion.deleted_at).toLocaleString()}
+                    {formatDateTime(deletion.deleted_at, { timeZone })}
                   </p>
                   <p className="mt-0.5 text-[var(--text-secondary)]">
                     {deletion.request_source} · blob{" "}
@@ -237,11 +243,11 @@ export default async function TransparencyPage({
                   className="rounded-[var(--radius-md)] bg-[var(--bg-subtle)] p-2 text-[12px]"
                 >
                   <p className="font-medium">
-                    {new Date(session.started_at).toLocaleString()}
+                    {formatDateTime(session.started_at, { timeZone })}
                   </p>
                   <p className="mt-0.5 text-[var(--text-secondary)]">
                     {session.ended_at
-                      ? `ended ${new Date(session.ended_at).toLocaleTimeString()}`
+                      ? `ended ${formatTime(session.ended_at, { timeZone })}`
                       : "running"}{" "}
                     · {session.state}
                   </p>

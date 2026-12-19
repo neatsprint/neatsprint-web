@@ -4,7 +4,9 @@ import { AppShell } from "@/components/app-shell";
 import { InvitationsPanel, type Invitation } from "@/app/admin/users/invitations-panel";
 import { InviteForm } from "@/app/admin/users/invite-form";
 import { UserManage } from "@/app/admin/users/user-manage";
+import { formatDateTime } from "@/lib/dates";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
+import { getTenantTimeZone } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +27,10 @@ export default async function UsersPage() {
   if (!profile) redirect("/login");
 
   const token = await getAccessToken();
-  const usersResponse = await gatewayFetch("/iam/users?per_page=100", {}, token);
+  const [usersResponse, timeZone] = await Promise.all([
+    gatewayFetch("/iam/users?per_page=100", {}, token),
+    getTenantTimeZone(token),
+  ]);
   if (usersResponse.status === 401) redirect("/login");
 
   const usersBody = usersResponse.ok
@@ -125,7 +130,7 @@ export default async function UsersPage() {
                 </td>
                 <td className="px-4 py-3 text-[var(--text-secondary)]">
                   {user.last_login_at
-                    ? new Date(user.last_login_at).toLocaleString()
+                    ? formatDateTime(user.last_login_at, { timeZone })
                     : "Never"}
                 </td>
                 {canAdminister ? (

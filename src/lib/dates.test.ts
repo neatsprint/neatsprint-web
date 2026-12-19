@@ -7,7 +7,10 @@ import {
   formatWeekRange,
   formatWeekday,
   isToday,
+  isoDayInTimeZone,
   parseDay,
+  resolveTimeZone,
+  shiftIsoDay,
 } from "./dates";
 
 afterEach(() => {
@@ -50,5 +53,24 @@ describe("dates", () => {
     vi.setSystemTime(new Date(2026, 11, 7, 12));
     expect(isToday("2026-12-07")).toBe(true);
     expect(isToday("2026-12-08")).toBe(false);
+  });
+
+  it("formats timestamps in the tenant timezone on the server", () => {
+    const value = "2026-12-19T14:32:09Z";
+    expect(formatDateTime(value, { timeZone: "Asia/Colombo" })).toBe(
+      "19 Dec 2026 · 20:02",
+    );
+    expect(formatDateTime(value, { timeZone: "UTC" })).toBe("19 Dec 2026 · 14:32");
+    expect(formatTime("2026-12-19T20:00:00Z", { timeZone: "Asia/Colombo" })).toBe("01:30");
+  });
+
+  it("resolves calendar days in the tenant timezone", () => {
+    expect(isoDayInTimeZone(new Date("2026-12-19T20:00:00Z"), "Asia/Colombo")).toBe(
+      "2026-12-20",
+    );
+    expect(shiftIsoDay("2026-12-20", -6)).toBe("2026-12-14");
+    expect(resolveTimeZone("Asia/Colombo")).toBe("Asia/Colombo");
+    expect(resolveTimeZone("Not/AZone")).toBe("UTC");
+    expect(resolveTimeZone("")).toBe("UTC");
   });
 });
