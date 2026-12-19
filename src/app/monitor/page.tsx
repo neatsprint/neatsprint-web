@@ -5,7 +5,9 @@ import { Eye, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { formatDateTime, formatTime, isoDayInTimeZone, shiftIsoDay } from "@/lib/dates";
 import { gatewayFetch, getAccessToken, getProfile } from "@/lib/session";
+import { getTenantTimeZone } from "@/lib/tenant";
 import { formatDuration } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -36,10 +38,6 @@ type MonitorSession = {
 
 type User = { id: string; full_name: string; email: string };
 
-function isoDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 export default async function MonitoringPage({
   searchParams,
 }: {
@@ -49,9 +47,10 @@ export default async function MonitoringPage({
   if (!profile) redirect("/login");
   const token = await getAccessToken();
   const params = await searchParams;
+  const timeZone = await getTenantTimeZone(token);
   const today = new Date();
-  const to = params.to ?? isoDay(today);
-  const from = params.from ?? isoDay(new Date(today.getTime() - 6 * 86_400_000));
+  const to = params.to ?? isoDayInTimeZone(today, timeZone);
+  const from = params.from ?? shiftIsoDay(to, -6);
   const userFilter = params.user ?? "";
   const query = new URLSearchParams({ from, to });
   if (userFilter) query.set("user_id", userFilter);
@@ -116,7 +115,7 @@ export default async function MonitoringPage({
         <h1 className="text-2xl font-semibold tracking-tight">Team monitoring</h1>
         <p className="mt-1 max-w-2xl text-[13px] text-[var(--text-secondary)]">
           Only captures whose privacy window has closed are visible. Deleted captures show a
-          tombstone. Every image view is written to the audit log.
+          tombstone. Every image view is written to the audit log. Times are shown in {timeZone}.
         </p>
       </div>
 
@@ -205,9 +204,9 @@ export default async function MonitoringPage({
                   {userMap.get(session.user_id) ?? "Unknown user"}
                 </span>
                 <span className="text-[var(--text-secondary)]">
-                  {new Date(session.started_at).toLocaleString()}
+                  {formatDateTime(session.started_at, { timeZone })}
                   {session.ended_at
-                    ? ` → ${new Date(session.ended_at).toLocaleTimeString()}`
+                    ? ` → ${formatTime(session.ended_at, { timeZone })}`
                     : " → running"}
                 </span>
                 <span className="rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-[var(--text-tertiary)]">
@@ -246,7 +245,7 @@ export default async function MonitoringPage({
                     <p className="text-[12px] font-medium">Deleted by user</p>
                     <p className="text-[11px]">
                       {screenshot.deleted_at
-                        ? new Date(screenshot.deleted_at).toLocaleString()
+                        ? formatDateTime(screenshot.deleted_at, { timeZone })
                         : "Removed"}
                     </p>
                   </div>
@@ -271,7 +270,7 @@ export default async function MonitoringPage({
                     {userMap.get(screenshot.user_id) ?? "Unknown user"}
                   </p>
                   <p className="mt-0.5 text-[var(--text-secondary)]">
-                    {new Date(screenshot.captured_at).toLocaleString()} · display{" "}
+                    {formatDateTime(screenshot.captured_at, { timeZone })} · display{" "}
                     {screenshot.display_index + 1}
                   </p>
                   <p className="mt-0.5 text-[11px] text-[var(--text-tertiary)]">
