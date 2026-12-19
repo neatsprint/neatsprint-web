@@ -19,11 +19,41 @@ function renderPanel(hasPassword = true) {
   );
 }
 
+function openPasswordForm() {
+  fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+}
+
 describe("PasswordPanel", () => {
+  it("keeps the password fields hidden until Change password is chosen", () => {
+    renderPanel();
+
+    expect(screen.queryByLabelText("Current password")).toBeNull();
+    expect(screen.queryByLabelText("New password")).toBeNull();
+    expect(screen.queryByLabelText("Confirm new password")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update password" })).toBeNull();
+
+    openPasswordForm();
+    expect(screen.getByLabelText("Current password")).toBeTruthy();
+    expect(screen.getByLabelText("New password")).toBeTruthy();
+    expect(screen.getByLabelText("Confirm new password")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Current password"), {
+      target: { value: "OldPassword1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByLabelText("Current password")).toBeNull();
+    expect(screen.getByRole("button", { name: "Change password" })).toBeTruthy();
+
+    openPasswordForm();
+    expect((screen.getByLabelText("Current password") as HTMLInputElement).value).toBe("");
+  });
+
   it("refuses a confirmation mismatch without calling the API", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     renderPanel();
+    openPasswordForm();
 
     fireEvent.change(screen.getByLabelText("Current password"), {
       target: { value: "OldPassword1" },
@@ -40,10 +70,11 @@ describe("PasswordPanel", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("sends the change and clears the fields", async () => {
+  it("sends the change and closes the form", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
     renderPanel();
+    openPasswordForm();
 
     fireEvent.change(screen.getByLabelText("Current password"), {
       target: { value: "OldPassword1" },
@@ -63,9 +94,9 @@ describe("PasswordPanel", () => {
       current_password: "OldPassword1",
       new_password: "NewPassword2",
     });
-    await waitFor(() =>
-      expect((screen.getByLabelText("Current password") as HTMLInputElement).value).toBe(""),
-    );
+    await waitFor(() => expect(screen.queryByLabelText("Current password")).toBeNull());
+    expect(screen.getByRole("button", { name: "Change password" })).toBeTruthy();
+    expect(await screen.findByText("Password updated")).toBeTruthy();
   });
 
   it("shows the server message for a wrong current password", async () => {
@@ -76,6 +107,7 @@ describe("PasswordPanel", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     renderPanel();
+    openPasswordForm();
 
     fireEvent.change(screen.getByLabelText("Current password"), {
       target: { value: "WrongPassword1" },
@@ -97,6 +129,7 @@ describe("PasswordPanel", () => {
 
   it("hides the form for a Google-only account", () => {
     renderPanel(false);
+    expect(screen.queryByRole("button", { name: "Change password" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Update password" })).toBeNull();
     expect(screen.getByText(/signs in with Google/)).toBeTruthy();
   });
