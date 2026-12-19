@@ -18,8 +18,17 @@ export function PasswordPanel({ hasPassword }: { hasPassword: boolean }) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function closeForm() {
+    setOpen(false);
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setError(null);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,9 +69,7 @@ export function PasswordPanel({ hasPassword }: { hasPassword: boolean }) {
       );
       return;
     }
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
+    closeForm();
     toast.success("Password updated", "Your other sessions were signed out.");
   }
 
@@ -86,6 +93,20 @@ export function PasswordPanel({ hasPassword }: { hasPassword: boolean }) {
           Your account signs in with Google and has no password here. Use Forgot password on the
           sign-in page if you want to set one.
         </p>
+      ) : !open ? (
+        <div className="mt-4">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setError(null);
+              setOpen(true);
+            }}
+            disabled={pending}
+          >
+            <KeyRound size={16} />
+            Change password
+          </Button>
+        </div>
       ) : (
         <form onSubmit={(event) => void submit(event)} className="mt-4 grid gap-3 md:max-w-md">
           {error ? <InlineAlert>{error}</InlineAlert> : null}
@@ -122,10 +143,13 @@ export function PasswordPanel({ hasPassword }: { hasPassword: boolean }) {
               className="mt-1 block h-10 w-full rounded-[var(--radius-md)] border px-3 font-normal"
             />
           </label>
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={pending}>
               {pending ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
               Update password
+            </Button>
+            <Button variant="secondary" onClick={closeForm} disabled={pending}>
+              Cancel
             </Button>
           </div>
         </form>
