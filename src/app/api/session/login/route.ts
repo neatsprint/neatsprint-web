@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { applySessionCookies } from "@/lib/auth-cookies";
+import { isHttpsRequest } from "@/lib/cookie-names";
 import { gatewayFetch } from "@/lib/session";
 
 type LoginBody = { email?: string; password?: string };
@@ -51,8 +52,12 @@ export async function POST(request: Request) {
     { data: data.user ?? null },
     { headers: { "Cache-Control": "no-store" } },
   );
-  return applySessionCookies(response, {
-    access_token: data.access_token,
-    refresh_token: data.refresh_token,
-  });
+  return applySessionCookies(
+    response,
+    {
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+    },
+    { https: isHttpsRequest(new URL(request.url), request.headers) },
+  );
 }

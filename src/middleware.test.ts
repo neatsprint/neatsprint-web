@@ -11,12 +11,19 @@ function jwt(expiresInSeconds: number): string {
   return `header.${payload}.signature`;
 }
 
-function request(path: string, cookies: Record<string, string> = {}): NextRequest {
+function request(
+  path: string,
+  cookies: Record<string, string> = {},
+  init: { method?: string; headers?: Record<string, string> } = {},
+): NextRequest {
   const header = Object.entries(cookies)
     .map(([name, value]) => `${name}=${value}`)
     .join("; ");
+  const headers = new Headers(init.headers);
+  if (header) headers.set("cookie", header);
   return new NextRequest(new URL(path, "http://localhost:3000"), {
-    headers: header ? { cookie: header } : {},
+    method: init.method ?? "GET",
+    headers,
   });
 }
 
@@ -132,6 +139,73 @@ describe("session middleware", () => {
     expect(cookies).toContain("ns_access=;");
     expect(cookies).toContain("ns_refresh=;");
     expect(cookies).toMatch(/Expires=Thu, 01 Jan 1970|Max-Age=0/);
+  });
+
+  it("blocks cross-site cookie-authenticated mutations", async () => {
+    const response = await middleware(
+      request(
+        "/api/session/projects",
+        { ns_access: jwt(600), ns_refresh: "unused" },
+        { method: "POST", headers: { origin: "https://evil.example" } },
+      ),
+    );
+
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { code?: string };
+    expect(body.code).toBe("csrf_failed");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects mutations missing both Origin and Referer", async () => {
+    const response = await middleware(
+      request(
+        "/api/session/me",
+        { ns_access: jwt(600), ns_refresh: "unused" },
+        { method: "PATCH" },
+      ),
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  it("allows same-origin mutations with Origin or Referer", async () => {
+    const withOrigin = await middleware(
+      request(
+        "/api/session/projects",
+        { ns_access: jwt(600), ns_refresh: "unused" },
+        { method: "POST", headers: { origin: "http://localhost:3000" } },
+      ),
+    );
+    expect(withOrigin.headers.get("x-middleware-next")).toBe("1");
+
+    const withReferer = await middleware(
+      request(
+        "/api/session/projects",
+        { ns_access: jwt(600), ns_refresh: "unused" },
+        { method: "DELETE", headers: { referer: "http://localhost:3000/projects" } },
+      ),
+    );
+    expect(withReferer.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("uses __Host- session cookies behind HTTPS and refreshes them", async () => {
+    fetchMock.mockResolvedValue(refreshed("new-access", "rotated-host"));
+
+    const response = await middleware(
+      request(
+        "/projects",
+        { "__Host-ns_access": jwt(-10), "__Host-ns_refresh": "host-refresh" },
+        { headers: { "x-forwarded-proto": "https" } },
+      ),
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({ refresh_token: "host-refresh" });
+    const cookies = response.headers.get("set-cookie") ?? "";
+    expect(cookies).toContain("__Host-ns_access=new-access");
+    expect(cookies).toContain("__Host-ns_refresh=rotated-host");
+    expect(cookies).toMatch(/Secure/);
   });
 
   it("does not discard a session when IAM is temporarily unavailable", async () => {
