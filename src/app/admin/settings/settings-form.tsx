@@ -19,6 +19,7 @@ export type SettingsValues = {
   idle_threshold_minutes: number;
   min_agent_version: string | null;
   enforce_agent_version: boolean;
+  require_managed_devices: boolean;
 };
 
 export function SettingsForm({
@@ -267,6 +268,25 @@ export function SettingsForm({
             Off is log-only: below-minimum agents keep working and are recorded on the Devices
             page. On, blocked agents receive 426 agent_upgrade_required on session start,
             heartbeat and sync. The platform floor is always enforced.
+          </span>
+        </span>
+      </label>
+
+      <label className="flex items-start gap-3 text-[13px] font-medium">
+        <input
+          type="checkbox"
+          className="mt-1 h-4 w-4"
+          checked={values.require_managed_devices}
+          disabled={!canEdit}
+          onChange={(event) => update("require_managed_devices", event.target.checked)}
+        />
+        <span>
+          Require managed devices
+          <span className="mt-1 block text-xs font-normal text-[var(--text-tertiary)]">
+            When on, only desktops an administrator has approved as Managed on the Devices page
+            can start timers, capture leases or send heartbeats. Other devices receive 403
+            managed_device_required. Managed is administrative approval of the registered device
+            key, not hardware attestation.
           </span>
         </span>
       </label>

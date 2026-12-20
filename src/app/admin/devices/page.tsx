@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { DeviceTrustActions } from "@/app/admin/devices/device-trust-actions";
 import { AppShell } from "@/components/app-shell";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -16,6 +17,7 @@ type Policy = {
   platform_min_version: string | null;
   effective_min_version: string | null;
   configured: boolean;
+  require_managed_devices: boolean;
 };
 
 type Gap = {
@@ -117,6 +119,7 @@ export default async function DevicesPage({
     platform_min_version: null,
     effective_min_version: null,
     configured: false,
+    require_managed_devices: false,
   };
   const devices = body?.devices ?? [];
 
@@ -127,8 +130,8 @@ export default async function DevicesPage({
         <p className="mt-1 max-w-3xl text-[13px] text-[var(--text-secondary)]">
           Desktop agents in this workspace with their reported version, last heartbeat, agent
           version policy state and recent capture gaps or deletion intents. Versions are
-          self-reported; pair this with signed releases and the managed-device tier for stronger
-          assurance. Times are shown in {timeZone}.
+          self-reported. Managed is administrator approval of the registered device key; it is
+          not hardware attestation. Times are shown in {timeZone}.
         </p>
       </div>
 
@@ -136,7 +139,7 @@ export default async function DevicesPage({
         <InlineAlert>The device inventory could not be loaded.</InlineAlert>
       ) : null}
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <section className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4">
           <h2 className="text-[12px] font-medium uppercase tracking-wide text-[var(--text-tertiary)]">
             Tenant minimum
@@ -176,6 +179,19 @@ export default async function DevicesPage({
             {policy.configured && !policy.enforce_agent_version
               ? "Below-minimum agents are recorded, not blocked. The platform floor is always enforced."
               : "Blocked agents receive 426 agent_upgrade_required."}
+          </p>
+        </section>
+        <section className="rounded-[var(--radius-lg)] border bg-[var(--bg-surface)] p-4">
+          <h2 className="text-[12px] font-medium uppercase tracking-wide text-[var(--text-tertiary)]">
+            Managed devices
+          </h2>
+          <p className="mt-1 text-[15px] font-semibold">
+            {policy.require_managed_devices ? "Required" : "Optional"}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--text-tertiary)]">
+            {policy.require_managed_devices
+              ? "Sessions and timers require an administrator-approved device; other devices receive 403 managed_device_required."
+              : "Approve a device as Managed to strengthen assurance, or require managed devices in Tenant settings."}
           </p>
         </section>
       </div>
@@ -284,7 +300,14 @@ export default async function DevicesPage({
                     ) : null}
                   </td>
                   <td className="px-3 py-2 text-[12px]">
-                    {device.trust_level === "MANAGED" ? "Managed" : "Standard"}
+                    <DeviceTrustActions
+                      deviceId={device.id}
+                      deviceName={device.name}
+                      trustLevel={device.trust_level}
+                    />
+                    <span className="mt-1 block text-[11px] text-[var(--text-tertiary)]">
+                      {device.trust_level === "MANAGED" ? "Managed" : "Standard"}
+                    </span>
                   </td>
                   <td className="px-3 py-2 text-[12px]">
                     <span className="block">
