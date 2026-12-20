@@ -11,6 +11,8 @@ describe("legal documents", () => {
     const document = legalDocuments.privacy;
     expect(document.markdown).toContain("# NeatSprint Privacy Policy");
     expect(document.markdown).toContain("## Your rights");
+    expect(document.markdown).toContain("tamper-evident, not tamper-proof");
+    expect(legalDocuments.terms.markdown).toContain("tamper-evident, not tamper-proof");
     expect(document.summary.length).toBeGreaterThan(10);
   });
 

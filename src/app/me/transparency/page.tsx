@@ -97,6 +97,11 @@ export default async function TransparencyPage({
           Every capture, deletion, expected-slot gap and monitoring session that belongs to you.
           This view never includes images. Times are shown in {timeZone}.
         </p>
+        <p className="mt-2 max-w-3xl text-[12px] text-[var(--text-tertiary)]">
+          Monitoring is tamper-evident, not tamper-proof: expected captures that were skipped or
+          deleted without an audited intent appear here as gaps or tombstones. A local administrator
+          can still modify or block the agent on a device they control.
+        </p>
       </div>
 
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
