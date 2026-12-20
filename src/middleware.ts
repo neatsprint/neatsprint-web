@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
-const ACCESS_COOKIE = "ns_access";
-const REFRESH_COOKIE = "ns_refresh";
+import { clearSessionCookies } from "@/lib/auth-cookies";
+import { isHttpsRequest, sessionCookieNames } from "@/lib/cookie-names";
+import { isMutatingMethod, isSameOriginRequest } from "@/lib/csrf";
 
 type TokenPair = { access_token: string; refresh_token: string };
 
@@ -60,16 +61,21 @@ function loginUrl(request: NextRequest): URL {
   return url;
 }
 
-function setSessionCookies(response: NextResponse, tokens: TokenPair): void {
-  const secure = process.env.NODE_ENV === "production";
-  response.cookies.set(ACCESS_COOKIE, tokens.access_token, {
+function setSessionCookies(
+  response: NextResponse,
+  tokens: TokenPair,
+  https: boolean,
+): void {
+  const secure = process.env.NODE_ENV === "production" || https;
+  const names = sessionCookieNames(https);
+  response.cookies.set(names.access, tokens.access_token, {
     httpOnly: true,
     sameSite: "lax",
     secure,
     path: "/",
     maxAge: 60 * 15,
   });
-  response.cookies.set(REFRESH_COOKIE, tokens.refresh_token, {
+  response.cookies.set(names.refresh, tokens.refresh_token, {
     httpOnly: true,
     sameSite: "lax",
     secure,
@@ -79,12 +85,20 @@ function setSessionCookies(response: NextResponse, tokens: TokenPair): void {
 }
 
 /** Replace the two session cookies on the downstream request, keeping any others. */
-function withRefreshedCookies(request: NextRequest, tokens: TokenPair): Headers {
+function withRefreshedCookies(
+  request: NextRequest,
+  tokens: TokenPair,
+  https: boolean,
+): Headers {
   const headers = new Headers(request.headers);
   const jar = new Map<string, string>();
   for (const cookie of request.cookies.getAll()) jar.set(cookie.name, cookie.value);
-  jar.set(ACCESS_COOKIE, tokens.access_token);
-  jar.set(REFRESH_COOKIE, tokens.refresh_token);
+  const names = sessionCookieNames(https);
+  const plain = sessionCookieNames(false);
+  jar.delete(plain.access);
+  jar.delete(plain.refresh);
+  jar.set(names.access, tokens.access_token);
+  jar.set(names.refresh, tokens.refresh_token);
   headers.set(
     "cookie",
     [...jar].map(([name, value]) => `${name}=${value}`).join("; "),
@@ -148,12 +162,30 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
 
+  // Cookie-authenticated BFF mutations must come from the same origin (Origin/Referer).
+  if (
+    isApi &&
+    pathname.startsWith("/api/session/") &&
+    isMutatingMethod(request.method) &&
+    !isSameOriginRequest({ url: request.nextUrl, headers: request.headers })
+  ) {
+    return NextResponse.json(
+      { code: "csrf_failed", detail: "Cross-site request blocked." },
+      { status: 403 },
+    );
+  }
+
   if (!isApi && PUBLIC_PAGES.some((pattern) => pattern.test(pathname))) {
     return NextResponse.next();
   }
 
-  const access = request.cookies.get(ACCESS_COOKIE)?.value;
-  const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
+  const https = isHttpsRequest(request.nextUrl, request.headers);
+  const names = sessionCookieNames(https);
+  const plain = sessionCookieNames(false);
+  const access =
+    request.cookies.get(names.access)?.value ?? request.cookies.get(plain.access)?.value;
+  const refresh =
+    request.cookies.get(names.refresh)?.value ?? request.cookies.get(plain.refresh)?.value;
 
   if (!refresh) {
     return isApi ? NextResponse.next() : NextResponse.redirect(loginUrl(request));
@@ -166,9 +198,9 @@ export async function middleware(request: NextRequest) {
 
   if (outcome.kind === "ok") {
     const response = NextResponse.next({
-      request: { headers: withRefreshedCookies(request, outcome.tokens) },
+      request: { headers: withRefreshedCookies(request, outcome.tokens, https) },
     });
-    setSessionCookies(response, outcome.tokens);
+    setSessionCookies(response, outcome.tokens, https);
     return response;
   }
 
@@ -180,8 +212,7 @@ export async function middleware(request: NextRequest) {
   const response = isApi
     ? NextResponse.json({ code: "unauthenticated" }, { status: 401 })
     : NextResponse.redirect(loginUrl(request));
-  response.cookies.delete(ACCESS_COOKIE);
-  response.cookies.delete(REFRESH_COOKIE);
+  clearSessionCookies(response, { https });
   return response;
 }
 

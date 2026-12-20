@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { ACCESS_COOKIE, REFRESH_COOKIE, gatewayFetch } from "@/lib/session";
+import { applySessionCookies } from "@/lib/auth-cookies";
+import { isHttpsRequest } from "@/lib/cookie-names";
+import { gatewayFetch } from "@/lib/session";
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { id_token?: string };
@@ -15,20 +17,12 @@ export async function POST(request: Request) {
   if (!upstream.ok) return NextResponse.json(payload, { status: upstream.status });
 
   const response = NextResponse.json({ data: payload.data?.user ?? null });
-  const secure = process.env.NODE_ENV === "production";
-  response.cookies.set(ACCESS_COOKIE, payload.data.access_token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure,
-    path: "/",
-    maxAge: 60 * 15,
-  });
-  response.cookies.set(REFRESH_COOKIE, payload.data.refresh_token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure,
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
-  return response;
+  return applySessionCookies(
+    response,
+    {
+      access_token: payload.data.access_token,
+      refresh_token: payload.data.refresh_token,
+    },
+    { https: isHttpsRequest(new URL(request.url), request.headers) },
+  );
 }

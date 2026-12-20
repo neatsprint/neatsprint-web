@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
 
-import { ACCESS_COOKIE, REFRESH_COOKIE, gatewayFetch, getAccessToken } from "@/lib/session";
+import { clearSessionCookies } from "@/lib/auth-cookies";
+import { isHttpsRequest } from "@/lib/cookie-names";
+import { gatewayFetch, getAccessToken } from "@/lib/session";
 
-export async function POST() {
+export async function POST(request: Request) {
   const token = await getAccessToken();
   if (token) {
     await gatewayFetch("/auth/logout", { method: "POST" }, token).catch(() => null);
   }
   const response = NextResponse.json({ ok: true });
-  response.cookies.delete(ACCESS_COOKIE);
-  response.cookies.delete(REFRESH_COOKIE);
+  clearSessionCookies(response, {
+    https: isHttpsRequest(new URL(request.url), request.headers),
+  });
   return response;
 }

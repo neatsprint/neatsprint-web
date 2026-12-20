@@ -1,7 +1,9 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { ACCESS_COOKIE, REFRESH_COOKIE, gatewayFetch } from "@/lib/session";
+import { applySessionCookies } from "@/lib/auth-cookies";
+import { isHttpsRequest } from "@/lib/cookie-names";
+import { gatewayFetch } from "@/lib/session";
 import { googleErrorReason } from "@/lib/google-error";
 import { safeNextPath } from "@/lib/next-path";
 
@@ -55,20 +57,13 @@ export async function POST(request: Request) {
     303,
   );
   response.cookies.set(NEXT_COOKIE, "", { path: "/", maxAge: 0 });
-  const secure = process.env.NODE_ENV === "production";
-  response.cookies.set(ACCESS_COOKIE, payload.data.access_token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure,
-    path: "/",
-    maxAge: 60 * 15,
-  });
-  response.cookies.set(REFRESH_COOKIE, payload.data.refresh_token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure,
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
+  applySessionCookies(
+    response,
+    {
+      access_token: payload.data.access_token,
+      refresh_token: payload.data.refresh_token,
+    },
+    { https: isHttpsRequest(new URL(request.url), request.headers) },
+  );
   return response;
 }

@@ -2,8 +2,14 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
-export const ACCESS_COOKIE = "ns_access";
-export const REFRESH_COOKIE = "ns_refresh";
+import {
+  ACCESS_COOKIE,
+  PREFIXED_ACCESS_COOKIE,
+  PREFIXED_REFRESH_COOKIE,
+  REFRESH_COOKIE,
+} from "@/lib/cookie-names";
+
+export { ACCESS_COOKIE, REFRESH_COOKIE };
 
 export type SessionProfile = {
   id: string;
@@ -31,12 +37,12 @@ export function internalApiBase(): string {
 
 export async function getAccessToken(): Promise<string | null> {
   const jar = await cookies();
-  return jar.get(ACCESS_COOKIE)?.value ?? null;
+  return jar.get(PREFIXED_ACCESS_COOKIE)?.value ?? jar.get(ACCESS_COOKIE)?.value ?? null;
 }
 
 export async function getRefreshToken(): Promise<string | null> {
   const jar = await cookies();
-  return jar.get(REFRESH_COOKIE)?.value ?? null;
+  return jar.get(PREFIXED_REFRESH_COOKIE)?.value ?? jar.get(REFRESH_COOKIE)?.value ?? null;
 }
 
 export async function gatewayFetch(
