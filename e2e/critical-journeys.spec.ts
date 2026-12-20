@@ -676,4 +676,152 @@ test.describe("critical journeys", () => {
     await reloaded.getByLabel("Email").check();
     await expect(reloaded.getByLabel("Email")).toBeChecked();
   });
+
+  test("owner creates a team, adds and removes a member", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/teams");
+    await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible();
+
+    const name = `E2E team ${Date.now()}`;
+    await page.getByRole("button", { name: "Create team" }).click();
+    const drawer = page.getByRole("dialog", { name: "Create team" });
+    await drawer.getByLabel("Team name").fill(name);
+    await drawer.getByRole("button", { name: "Create team" }).click();
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const card = page.locator("section", { hasText: name }).first();
+    const picker = card.getByLabel(`Add a member to ${name}`);
+    const option = picker.locator("option").nth(1);
+    const memberName = ((await option.textContent()) ?? "").split(" (")[0] ?? "";
+    expect(memberName.length).toBeGreaterThan(0);
+    await picker.selectOption({ index: 1 });
+    await card.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(card.getByText(memberName, { exact: true })).toBeVisible();
+    await card.getByRole("button", { name: `Remove ${memberName} from ${name}` }).click();
+    await expect(card.getByText(memberName, { exact: true })).toHaveCount(0);
+  });
+
+  test("owner logs and deletes a manual timesheet entry", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/timesheet");
+    await expect(page.getByRole("heading", { name: "Timesheet" })).toBeVisible();
+
+    const marker = `E2E manual ${Date.now()}`;
+    await page.getByRole("button", { name: "Log time" }).first().click();
+    const drawer = page.getByRole("dialog", { name: "Log time" });
+    const sprint = drawer.locator("select").first();
+    if ((await sprint.locator("option").count()) > 1) {
+      await sprint.selectOption({ index: 1 });
+    }
+    await drawer.getByLabel("Comment").fill(marker);
+    await drawer.getByRole("button", { name: "Add entry" }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByText(marker, { exact: true }).first()).toBeVisible({
+      timeout: 15_000,
+    });
+
+    const row = page.locator("article").filter({ hasText: marker }).first();
+    await row.getByRole("button", { name: "Delete entry" }).click();
+    await page
+      .getByRole("dialog", { name: "Delete this time entry?" })
+      .getByRole("button", { name: "Delete entry" })
+      .click();
+    await expect(page.getByText(marker, { exact: true })).toHaveCount(0, { timeout: 15_000 });
+  });
+
+  test("owner deletes a pending screenshot inside the privacy window", async ({
+    page,
+    request,
+  }) => {
+    const owner = await apiLogin(request, OWNER.email);
+    const auth = { Authorization: `Bearer ${owner.access_token}` };
+    const key = crypto.randomBytes(32).toString("base64");
+    const deviceResponse = await request.post(`${API}/monitor/devices`, {
+      headers: auth,
+      data: {
+        name: "E2E capture device",
+        platform: "WINDOWS",
+        public_key: key,
+        agent_version: "0.1.0",
+      },
+    });
+    expect(deviceResponse.ok()).toBeTruthy();
+    const device = (await deviceResponse.json()).data as { id: string };
+
+    const workResponse = await request.post(`${API}/work/start`, {
+      headers: auth,
+      data: { device_id: device.id },
+    });
+    expect(workResponse.ok()).toBeTruthy();
+    const work = (await workResponse.json()).data as { id: string };
+    let monitorId = "";
+
+    try {
+      const monitorResponse = await request.post(`${API}/monitor/sessions/start`, {
+        headers: auth,
+        data: {
+          work_session_id: work.id,
+          device_id: device.id,
+          agent_version: "0.1.0",
+          platform: "WINDOWS",
+        },
+      });
+      expect(monitorResponse.ok()).toBeTruthy();
+      monitorId = ((await monitorResponse.json()).data as { id: string }).id;
+
+      // 1x1 transparent PNG.
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "base64",
+      );
+      const upload = await request.post(`${API}/monitor/screenshots`, {
+        headers: auth,
+        multipart: {
+          session_id: monitorId,
+          device_id: device.id,
+          captured_at: new Date().toISOString(),
+          width: "1",
+          height: "1",
+          file: { name: "capture.png", mimeType: "image/png", buffer: png },
+        },
+      });
+      expect(upload.ok()).toBeTruthy();
+
+      await signIn(page);
+      await page.goto("/me/screenshots");
+      await expect(page.getByRole("heading", { name: "My screenshots" })).toBeVisible();
+      const capture = page.locator("article").filter({ hasText: "Pending" }).first();
+      await expect(capture).toBeVisible({ timeout: 15_000 });
+      await capture.getByRole("button", { name: "Delete" }).click();
+      await page
+        .getByRole("dialog", { name: "Delete this screenshot?" })
+        .getByRole("button", { name: "Delete permanently" })
+        .click();
+      await expect(capture).toHaveCount(0, { timeout: 15_000 });
+    } finally {
+      if (monitorId) {
+        await request.post(`${API}/monitor/sessions/${monitorId}/stop`, { headers: auth });
+      }
+      await request.post(`${API}/work/stop`, { headers: auth, data: { elapsed_seconds: 1 } });
+      await request.delete(`${API}/monitor/devices/${device.id}`, { headers: auth });
+    }
+  });
+
+  test("owner views the report hub and time/monitoring reports", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/reports");
+    await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Time report/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Monitoring summary/ })).toBeVisible();
+
+    await page.getByRole("link", { name: /Time report/ }).click();
+    await expect(page).toHaveURL(/\/reports\/time/);
+    await expect(page.getByRole("heading", { name: "Time report" })).toBeVisible();
+    await expect(page.getByText(/effective of .* tracked/)).toBeVisible();
+
+    await page.goto("/reports/monitoring");
+    await expect(page.getByRole("heading", { name: "Monitoring summary" })).toBeVisible();
+  });
 });
